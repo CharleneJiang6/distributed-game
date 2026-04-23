@@ -14,14 +14,10 @@ func msg_format(key string, val string) string {
 }
 
 func main() {
-
-	var h int = 0
-
+	h := 0
 	for {
-		h = h + 1
-
+		h++
 		fmt.Println(msg_format("msg", "valeuuuur") + msg_format("hlg", strconv.Itoa(h)))
-
-		time.Sleep(time.Duration(2) * time.Second)
+		time.Sleep(2 * time.Second)
 	}
 }

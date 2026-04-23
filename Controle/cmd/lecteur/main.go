@@ -8,8 +8,6 @@ import (
 var fieldsep = "/"
 var keyvalsep = "="
 
-
-
 func findval(msg string, key string) string {
 	if len(msg) < 4 {
 		return ""
@@ -28,12 +26,10 @@ func findval(msg string, key string) string {
 
 func main() {
 	var rcvmsg string
-
 	for {
 		fmt.Scanln(&rcvmsg)
-		fmt.Println("message reçu = ", rcvmsg)
-		fmt.Println("nom reçu = ", findval(rcvmsg, "msg"))
-		fmt.Println("horloge reçue = ", findval(rcvmsg, "hlg"))
+		fmt.Println("message recu = ", rcvmsg)
+		fmt.Println("nom recu = ", findval(rcvmsg, "msg"))
+		fmt.Println("horloge recue = ", findval(rcvmsg, "hlg"))
 	}
-
 }
