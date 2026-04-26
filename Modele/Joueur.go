@@ -11,34 +11,34 @@ type Joueur struct {
 	valeurHero   float64
 }
 
-func (j *Joueur) getId() int {
+func (j *Joueur) GetId() int {
 	return j.id
 }
-func (j *Joueur) getEquipeId() int {
+func (j *Joueur) GetEquipeId() int {
 	return j.equipeId
 }
-func (j *Joueur) getCampActuelId() int {
+func (j *Joueur) GetCampActuelId() int {
 	return j.campActuelId
 }
-func (j *Joueur) getEstVivant() bool {
+func (j *Joueur) GetEstVivant() bool {
 	return j.estVivant
 }
-func (j *Joueur) getPseudonyme() string {
+func (j *Joueur) GetPseudonyme() string {
 	return j.pseudonyme
 }
-func (j *Joueur) setId(id int) {
+func (j *Joueur) SetId(id int) {
 	j.id = id
 }
-func (j *Joueur) setEquipeId(equipeId int) {
+func (j *Joueur) SetEquipeId(equipeId int) {
 	j.equipeId = equipeId
 }
-func (j *Joueur) setCampActuelId(campActuelId int) {
+func (j *Joueur) SetCampActuelId(campActuelId int) {
 	j.campActuelId = campActuelId
 }
-func (j *Joueur) setEstVivant(estVivant bool) {
+func (j *Joueur) SetEstVivant(estVivant bool) {
 	j.estVivant = estVivant
 }
-func (j *Joueur) setPseudonyme(pseudonyme string) {
+func (j *Joueur) SetPseudonyme(pseudonyme string) {
 	j.pseudonyme = pseudonyme
 }
 
@@ -50,6 +50,6 @@ func NewJoueur(id int, equipeId int, campActuelId int, estVivant bool, pseudonym
 	return &Joueur{id: id, equipeId: equipeId, campActuelId: campActuelId, estVivant: estVivant, pseudonyme: pseudonyme, valeurHero: 1.5}
 }
 
-func (j *Joueur) getValeurHero() float64 {
+func (j *Joueur) GetValeurHero() float64 {
 	return j.valeurHero
 }
