@@ -10,3 +10,5 @@ const APPARITIONROUGE2 = 4
 
 const VIVANT = true
 const MORT = false
+
+const ELIMINE = true

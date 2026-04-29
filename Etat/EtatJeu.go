@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	constante "sr05_projet/Constante"
 	"sr05_projet/Modele"
 	"strings"
 )
@@ -59,7 +60,7 @@ func AfficherCarteTable(camps map[int]*Modele.Camp, joueurs map[int]*Modele.Joue
 	fmt.Printf("%-5s | %-12s | %-15s | %-7s | %-15s | %s\n", "ID", "Nom", "Propriétaire", "Soldats", "Joueurs Présents", "Connexions")
 	fmt.Println(strings.Repeat("-", 85))
 
-	// Trier les IDs des camps pour un affichage cohérent
+	// Trier les IDs des camps
 	idsCamps := make([]int, 0, len(camps))
 	for id := range camps {
 		idsCamps = append(idsCamps, id)
@@ -69,7 +70,7 @@ func AfficherCarteTable(camps map[int]*Modele.Camp, joueurs map[int]*Modele.Joue
 	for _, id := range idsCamps {
 		camp := camps[id]
 
-		// 1. Déterminer le propriétaire
+		//Détermine le propriétaire
 		nomProprietaire := "Neutre"
 		if propID := camp.GetProprietaireId(); propID != -1 {
 			if prop, ok := joueurs[propID]; ok {
@@ -77,7 +78,7 @@ func AfficherCarteTable(camps map[int]*Modele.Camp, joueurs map[int]*Modele.Joue
 			}
 		}
 
-		// 2. Identifier les joueurs présents
+		//Identifie les joueurs présents dans le camp
 		nomsJoueurs := []string{}
 		for _, joueur := range joueurs {
 			if joueur.GetCampActuelId() == camp.GetId() {
@@ -89,7 +90,7 @@ func AfficherCarteTable(camps map[int]*Modele.Camp, joueurs map[int]*Modele.Joue
 			labelJoueurs = "Aucun"
 		}
 
-		// 3. Formater les connexions
+		// Affiche les connexions (voisins)
 		voisins := camp.GetVoisins()
 		stringVoisins := make([]string, len(voisins))
 		for i, vID := range voisins {
@@ -97,7 +98,7 @@ func AfficherCarteTable(camps map[int]*Modele.Camp, joueurs map[int]*Modele.Joue
 		}
 		labelVoisins := strings.Join(stringVoisins, " -> ")
 
-		// 4. Affichage de la ligne
+		// Affichage formaté de la ligne du camp
 		fmt.Printf("%-5d | %-12s | %-15s | %-7d | %-15s | %s\n",
 			camp.GetId(), camp.GetNom(), nomProprietaire, camp.GetNbSoldats(), labelJoueurs, labelVoisins)
 	}
@@ -110,7 +111,7 @@ func AfficherCarteGraphique(camps map[int]*Modele.Camp, joueurs map[int]*Modele.
 	const largeur = 100
 	const hauteur = 18
 
-	// 1. Création d'une grille temporaire (tableau 2D)
+	//Création d'une grille temporaire (tableau 2D)
 	var grille [hauteur][largeur]string
 	for y := 0; y < hauteur; y++ {
 		for x := 0; x < largeur; x++ {
@@ -118,7 +119,7 @@ func AfficherCarteGraphique(camps map[int]*Modele.Camp, joueurs map[int]*Modele.
 		}
 	}
 
-	// 2. Coordonnées (X, Y) fixes pour les camps
+	//Coordonnées (X, Y) fixes pour les camps
 	positions := map[int][2]int{
 		1: {10, 2},  // Apparition Bleu 1
 		2: {10, 14}, // Apparition Bleu 2
@@ -131,7 +132,7 @@ func AfficherCarteGraphique(camps map[int]*Modele.Camp, joueurs map[int]*Modele.
 		9: {70, 12},
 	}
 
-	// 3. Tracer les lignes (Connexions)
+	//Tracer les lignes (Connexions)
 	for id, camp := range camps {
 		p1, ok := positions[id]
 		if !ok {
@@ -177,7 +178,7 @@ func AfficherCarteGraphique(camps map[int]*Modele.Camp, joueurs map[int]*Modele.
 		}
 	}
 
-	// 4. Préparer les noms des joueurs par camp
+	//Préparer les noms des joueurs par camp
 	joueursParCamp := make(map[int][]string)
 	for _, joueur := range joueurs {
 		campID := joueur.GetCampActuelId()
@@ -187,7 +188,7 @@ func AfficherCarteGraphique(camps map[int]*Modele.Camp, joueurs map[int]*Modele.
 		sort.Strings(joueursParCamp[campID])
 	}
 
-	// 5. Écrire les Camps (Nœuds) par-dessus les lignes
+	//Écrire les Camps (Nœuds) par-dessus les lignes
 	for id, camp := range camps {
 		pos, ok := positions[id]
 		if !ok {
@@ -200,10 +201,10 @@ func AfficherCarteGraphique(camps map[int]*Modele.Camp, joueurs map[int]*Modele.
 			joueursTexte = strings.Join(noms, ",")
 		}
 
-		// Couleur selon le propriétaire (Bleu, Rouge ou Neutre)
+		//Couleur selon le propriétaire (Bleu, Rouge ou Neutre)
 		couleur := "\033[1;37m" // Blanc
 		if camp.GetProprietaireId() == 1 || camp.GetProprietaireId() == 2 {
-			couleur = "\033[1;36m" // Cyan
+			couleur = "\033[1;36m" // Bleu
 		} else if camp.GetProprietaireId() == 3 || camp.GetProprietaireId() == 4 {
 			couleur = "\033[1;31m" // Rouge
 		}
@@ -229,10 +230,43 @@ func AfficherCarteGraphique(camps map[int]*Modele.Camp, joueurs map[int]*Modele.
 		}
 	}
 
-	// 6. Affichage final dans le terminal
+	//Affichage final dans le terminal
 	fmt.Println("\n" + strings.Repeat("-", largeur))
 	for y := 0; y < hauteur; y++ {
 		fmt.Println(strings.Join(grille[y][:], ""))
 	}
 	fmt.Println(strings.Repeat("-", largeur) + "\n")
+}
+
+func (etat *EtatJeu) SontAllies(joueurID1, joueurID2 int) bool {
+	j1 := etat.GetJoueurById(joueurID1)
+	j2 := etat.GetJoueurById(joueurID2)
+	if j1 == nil || j2 == nil {
+		return false
+	}
+	return j1.GetEquipeId() == j2.GetEquipeId()
+}
+
+func (etat *EtatJeu) TrouverCampDeRespawn(joueurID int) int {
+	j := etat.GetJoueurById(joueurID)
+
+	// base d'origine
+	baseOrigine := etat.GetCampById(j.GetBaseApparitionId())
+	if baseOrigine.GetProprietaireId() == joueurID || etat.SontAllies(joueurID, baseOrigine.GetProprietaireId()) {
+		return j.GetBaseApparitionId()
+	}
+
+	// L'autre base de son équipe (le spawn du coéquipier)
+	// On parcourt tous les camps pour trouver le camp allié qui est un point de spawn
+	for _, camp := range etat.Camps {
+		if etat.SontAllies(joueurID, camp.GetProprietaireId()) {
+			if camp.GetId() == constante.APPARITIONBLEU1 || camp.GetId() == constante.APPARITIONBLEU2 ||
+				camp.GetId() == constante.APPARITIONROUGE1 || camp.GetId() == constante.APPARITIONROUGE2 {
+				return camp.GetId()
+			}
+		}
+	}
+
+	// Si l'équipe n'a plus AUCUN camp, le joueur est éliminé du jeu (respawn impossible)
+	return -1
 }
