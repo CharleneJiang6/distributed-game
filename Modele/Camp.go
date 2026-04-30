@@ -94,12 +94,3 @@ func (c *Camp) RetirerVoisin(voisinId int) {
 		}
 	}
 }
-
-func (c *Camp) ResoudreCombat(attaquantId int, nbAttaquants int) {
-	if nbAttaquants > c.nbSoldats {
-		c.nbSoldats = nbAttaquants - c.nbSoldats
-		c.proprietaireId = attaquantId
-	} else {
-		c.nbSoldats -= nbAttaquants
-	}
-}

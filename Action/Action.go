@@ -68,15 +68,14 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 	nbSoldats := int(a.NombreSoldats)
 	joueurAttaquant := etat.GetJoueurById(a.JoueurID)
 	if joueurAttaquant == nil || campSource == nil || campDestination == nil {
-			return
-		}
-	
+		return
+	}
+
 	if joueurAttaquant.GetEstVivant() != constante.VIVANT || campSource.GetProprietaireId() != a.JoueurID || campSource.GetNbSoldats() < nbSoldats {
 		// L'action n'est plus valide au moment de l'exécution (ex: le joueur a été tué entre temps, ou les soldats ont été utilisés dans une autre action)
 		fmt.Printf("[DEBUG] Action EnvoyerSoldats annulée : Incohérence (mort, perte du camp ou manque de soldats) pour le joueur %d\n", a.JoueurID)
 		return
 	}
-		
 
 	//On retire les soldats du camp source
 	campSource.RetirerSoldats(nbSoldats)
@@ -97,18 +96,89 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 		// Si le camp destination est allié, on ajoute simplement les soldats
 		campDestination.AjouterSoldats(nbSoldats)
 	} else {
-		// Si le camp destination est ennemi ou neutre, on effectue une attaque
-		forceAttaquant := nbSoldats
-		forceDefenseur := campDestination.GetNbSoldats()
-		if forceAttaquant > forceDefenseur+1 {
-			// L'attaquant gagne, prend le contrôle du camp et perd des soldats
-			campDestination.SetProprietaireId(a.JoueurID)
-			campDestination.SetNbSoldats(forceAttaquant - forceDefenseur)
-		} else {
-			// Le défenseur gagne ou l'égalité est atteint, le défenseur perd des soldats mais conserve le camp
-			campDestination.SetNbSoldats(forceDefenseur - forceAttaquant)
+		// Si le camp destination est ennemi ou neutre, on compare les forces pour déterminer l'issue du combat
+		forceAttaquant := float64(nbSoldats)
+		forceDefenseur := float64(campDestination.GetNbSoldats())
+		var herosDefenseur *md.Joueur
+
+		// On ajoute la force du héros à la défense
+		for _, j := range etat.Joueurs {
+			if j.GetCampActuelId() == a.CampDestinationID && j.GetEquipeId() != joueurAttaquant.GetEquipeId() && j.GetEstVivant() == constante.VIVANT {
+				herosDefenseur = j
+				// On ajoute dynamiquement la valeur du héros à la défense totale
+				forceDefenseur += herosDefenseur.GetValeurHero()
+				break
+			}
 		}
 
+		// Résolution du combat : on compare les forces totales pour déterminer le résultat
+		if forceAttaquant > forceDefenseur+1.0 {
+			// VICTOIRE : L'attaquant prend le contrôle du camp
+			campDestination.SetProprietaireId(a.JoueurID)
+
+			// Les soldats survivants de l'attaquant occupent le camp
+			survivants := int(forceAttaquant - forceDefenseur)
+			if survivants < 0 {
+				survivants = 0
+			}
+			campDestination.SetNbSoldats(survivants)
+
+			// Le héros défenseur meurt dans l'assaut
+			if herosDefenseur != nil {
+				fmt.Printf("\n⚔️ Le camp %d est tombé ! Le héros ennemi (Joueur %d) a été tué dans l'assaut !\n", a.CampDestinationID, herosDefenseur.GetId())
+
+				nouveauCamp := etat.TrouverCampDeRespawn(herosDefenseur.GetId())
+				if nouveauCamp == -1 {
+					herosDefenseur.SetEstElimine(constante.ELIMINE)
+					herosDefenseur.SetCampActuelId(-1)
+					fmt.Printf("💀 JOUEUR %d ÉLIMINÉ : Plus aucune base de repli !\n", herosDefenseur.GetId())
+				} else {
+					herosDefenseur.SetEstVivant(constante.MORT)
+					herosDefenseur.SetTimerRespawn(time.Now().Unix() + 10)
+					herosDefenseur.SetCampActuelId(nouveauCamp)
+					fmt.Printf("⏳ Joueur %d respawn au Camp %d dans 10s...\n", herosDefenseur.GetId(), nouveauCamp)
+				}
+			}
+
+		} else {
+			//DEFAITE OU MATCH NUL : Le camp reste sous le contrôle du défenseur, mais les soldats sont perdus dans le combat
+			// On calcule ce qu'il reste de la défense totale
+			forceRestante := forceDefenseur - forceAttaquant
+
+			if herosDefenseur != nil {
+				valeurDuHero := herosDefenseur.GetValeurHero()
+
+				if forceRestante >= valeurDuHero {
+					// Il survit. On enlève sa valeur pour connaître le nombre de simples soldats restants.
+					survivantsDef := int(forceRestante - valeurDuHero)
+					campDestination.SetNbSoldats(survivantsDef)
+
+				} else {
+					// Le héros meurt car la force restante ne couvre plus sa "santé"
+					campDestination.SetNbSoldats(0)
+					fmt.Printf("\n⚔️ L'assaut a été repoussé, mais le héros défenseur (Joueur %d) y a laissé la vie !\n", herosDefenseur.GetId())
+
+					nouveauCamp := etat.TrouverCampDeRespawn(herosDefenseur.GetId())
+					if nouveauCamp == -1 {
+						herosDefenseur.SetEstElimine(constante.ELIMINE)
+						herosDefenseur.SetCampActuelId(-1)
+						fmt.Printf("💀 JOUEUR %d ÉLIMINÉ : Plus de base de repli !\n", herosDefenseur.GetId())
+					} else {
+						herosDefenseur.SetEstVivant(constante.MORT)
+						herosDefenseur.SetTimerRespawn(time.Now().Unix() + 10)
+						herosDefenseur.SetCampActuelId(nouveauCamp)
+						fmt.Printf("⏳ Joueur %d respawn au Camp %d dans 10s...\n", herosDefenseur.GetId(), nouveauCamp)
+					}
+				}
+			} else {
+				// Pas de héros en défense, conversion classique
+				survivantsDef := int(forceRestante)
+				if survivantsDef < 0 {
+					survivantsDef = 0
+				}
+				campDestination.SetNbSoldats(survivantsDef)
+			}
+		}
 	}
 }
 
