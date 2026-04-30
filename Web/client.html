@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>SR05 Projet - Client Web</title>
+</head>
+<body>
+  <b>Websocket</b>
+  <form>
+    <p>
+      <button id="connecter">Connecter</button>
+      <button id="fermer">Fermer</button>
+      host : <input id="host" type="text" size="12" value="localhost">
+      port : <input id="port" type="text" maxlength="5" size="5" value="4444">
+    </p>
+  </form>
+
+  <hr>
+  <b>Application</b>
+  <form>
+    <p>
+      <button id="envoyer">Envoyer</button>
+      message : <input id="msg" type="text" value="Hello world!">
+    </p>
+  </form>
+
+  <hr>
+  <b>Logs</b>
+  <div id="logs" style="max-height: 40vh; overflow-y: scroll; border: 1px solid #ccc; padding: 6px;"></div>
+
+  <script>
+  var ws = null;
+
+  function addToLog(message) {
+    var logs = document.getElementById("logs");
+    var d = document.createElement("div");
+    d.textContent = message;
+    logs.appendChild(d);
+    logs.scroll(0, logs.scrollHeight);
+  }
+
+  document.getElementById("connecter").onclick = function(evt) {
+    if (ws) {
+      addToLog('Déjà connecté');
+      return false;
+    }
+    var host = document.getElementById("host").value;
+    var port = document.getElementById("port").value;
+    addToLog("Tentative de connexion to " + host + ":" + port);
+    ws = new WebSocket("ws://"+host+":"+port+"/ws");
+
+    ws.onopen = function(evt) {
+      addToLog("Websocket ouverte");
+    }
+    ws.onclose = function(evt) {
+      addToLog("Websocket fermée");
+      ws = null;
+    }
+    ws.onmessage = function(evt) {
+      addToLog("Réception: " + evt.data);
+    }
+    ws.onerror = function(evt) {
+      addToLog("Erreur websocket");
+    }
+    return false;
+  }
+
+  document.getElementById("fermer").onclick = function(evt) {
+    if (!ws) { addToLog('Pas de connexion'); return false; }
+    ws.close();
+    return false;
+  }
+
+  document.getElementById("envoyer").onclick = function(evt) {
+    if (!ws) { addToLog('Pas de websocket'); return false; }
+    var sndmsg = document.getElementById("msg").value;
+    addToLog("Envoi: " + sndmsg);
+    ws.send(sndmsg);
+    return false;
+  }
+  </script>
+</body>
+</html>
