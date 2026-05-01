@@ -121,7 +121,7 @@ func do_websocket(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func main() {
+func StartServer() {
 	var port = flag.String("port", "4444", "n° de port")
 	var addr = flag.String("addr", "localhost", "nom/adresse machine")
 	flag.Parse()
