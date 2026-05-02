@@ -91,12 +91,19 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 			estAllie = true //camp destination est allié
 		}
 
+	} else {
+		// Le camp destination est neutre, on considère qu'il est allié pour permettre la conquête sans combat
+		estAllie = true
 	}
 	if estAllie {
 		// Si le camp destination est allié, on ajoute simplement les soldats
 		campDestination.AjouterSoldats(nbSoldats)
+		if proprioCibleID == -1 {
+			// Si le camp était neutre, il devient la propriété du joueur
+			campDestination.SetProprietaireId(a.JoueurID)
+		}
 	} else {
-		// Si le camp destination est ennemi ou neutre, on compare les forces pour déterminer l'issue du combat
+		// Si le camp destination est ennemi, on compare les forces pour déterminer l'issue du combat
 		forceAttaquant := float64(nbSoldats)
 		forceDefenseur := float64(campDestination.GetNbSoldats())
 		var herosDefenseur *md.Joueur
@@ -360,4 +367,3 @@ func (a *ActionGenererSoldats) Executer(etat *etat.EtatJeu) {
 		fmt.Printf("[DEBUG] Spawn annulé : Le camp %d n'appartient plus au joueur %d\n", a.CampID, a.JoueurID)
 	}
 }
-
