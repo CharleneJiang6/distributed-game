@@ -37,8 +37,9 @@ func (a *ActionEnvoyerSoldats) EstValide(etat *etat.EtatJeu) bool {
 		return false
 	}
 
-	// Vérifier que le joueur est propriétaire du camp source
-	if campSource.GetProprietaireId() != a.JoueurID || joueur.GetCampActuelId() != a.CampSourceID {
+	proprietaireCamp := etat.GetJoueurById(campSource.GetProprietaireId())
+	// Vérifier que le joueur fait partie de l'équipe qui possède le camp source et qu'il se trouve bien dans ce camp
+	if proprietaireCamp == nil || proprietaireCamp.GetEquipeId() != joueur.GetEquipeId() || joueur.GetCampActuelId() != a.CampSourceID {
 		return false
 	}
 	// Vérifier que le camp source et le camp destination sont voisins
@@ -67,11 +68,12 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 	campDestination := etat.GetCampById(a.CampDestinationID)
 	nbSoldats := int(a.NombreSoldats)
 	joueurAttaquant := etat.GetJoueurById(a.JoueurID)
+	proprietaireCamp := etat.GetJoueurById(campSource.GetProprietaireId())
 	if joueurAttaquant == nil || campSource == nil || campDestination == nil {
 		return
 	}
 
-	if joueurAttaquant.GetEstVivant() != constante.VIVANT || campSource.GetProprietaireId() != a.JoueurID || campSource.GetNbSoldats() < nbSoldats {
+	if joueurAttaquant.GetEstElimine() == constante.ELIMINE || joueurAttaquant.GetEstVivant() != constante.VIVANT || proprietaireCamp == nil || proprietaireCamp.GetEquipeId() != joueurAttaquant.GetEquipeId() || campSource.GetNbSoldats() < nbSoldats {
 		// L'action n'est plus valide au moment de l'exécution (ex: le joueur a été tué entre temps, ou les soldats ont été utilisés dans une autre action)
 		fmt.Printf("[DEBUG] Action EnvoyerSoldats annulée : Incohérence (mort, perte du camp ou manque de soldats) pour le joueur %d\n", a.JoueurID)
 		return
@@ -367,3 +369,45 @@ func (a *ActionGenererSoldats) Executer(etat *etat.EtatJeu) {
 		fmt.Printf("[DEBUG] Spawn annulé : Le camp %d n'appartient plus au joueur %d\n", a.CampID, a.JoueurID)
 	}
 }
+
+type ActionVerifierRespawn struct {
+	JoueurID int `json:"j_id"`
+}
+
+func (a *ActionVerifierRespawn) EstValide(etat *etat.EtatJeu) bool {
+	// Action pour verifier l'existence d'un camp de respawn
+	joueur := etat.GetJoueurById(a.JoueurID)
+	if joueur.GetEstVivant() {
+		// Le joueur est vivant, il n'a pas besoin de respawn
+		return false
+	}
+	return true
+}
+
+func (a *ActionVerifierRespawn) CreerMiseAJour() md.MiseAJour {
+	donnees, _ := json.Marshal(a)
+	return md.MiseAJour{
+		Type:    "VerifierRespawn",
+		Donnees: donnees,
+	}
+}
+
+func (a *ActionVerifierRespawn) Executer(etat *etat.EtatJeu) {
+	joueur := etat.GetJoueurById(a.JoueurID)
+	if joueur == nil {
+		return
+	}
+	if !joueur.GetEstVivant(){
+		// Le joueur est mort et on vérifie si son timer de respawn est écoulé et qu'il peut réapparaître
+		if time.Now().Unix() >= joueur.GetTimerRespawn() {
+			// Le timer est écoulé, le joueur peut respawn
+			nouveauCamp := etat.TrouverCampDeRespawn(joueur.GetId())
+			if nouveauCamp != -1 {
+				joueur.SetEstVivant(constante.VIVANT)
+				joueur.SetCampActuelId(nouveauCamp)
+				fmt.Printf("\n🔄 Joueur %d a respawn au Camp %d !\n", a.JoueurID, nouveauCamp)
+			}
+		}
+	}
+}
+
