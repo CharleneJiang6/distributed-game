@@ -17,6 +17,7 @@ type Controleur struct {
 	SiteID     int
 	Estampille *distribue.Estampille
 	File       *distribue.File
+	Snapshot   *distribue.Snapshot
 }
 
 // NewControleur crée une nouvelle instance du contrôleur
@@ -26,6 +27,7 @@ func NewControleur(config *Config) *Controleur {
 		SiteID:     config.SiteID,
 		Estampille: distribue.NewEstampille(),
 		File:       distribue.NewFile(),
+		Snapshot:   distribue.NewSnapshot(),
 	}
 
 	// Initialiser la file : tous les sites en état "liberation, 0"
@@ -57,6 +59,59 @@ func (c *Controleur) Diffuser(typeMsg string, horloge int) {
 	msg := EncoderMessageControle(c.SiteID, typeMsg, horloge)
 	c.Journaliser("DIFFUSE %s hlg=%d", typeMsg, horloge)
 	c.Envoyer(msg)
+}
+
+// endregion
+
+// region Gestion des snapshots
+
+// CapturerEtatLocal construit l'état local courant du contrôleur.
+func (c *Controleur) CapturerEtatLocal() *distribue.EtatLocalSnapshot {
+	return &distribue.EtatLocalSnapshot{
+		SiteID:     c.SiteID,
+		Estampille: c.Estampille.GetValeur(),
+		File:       c.File.CopierEntrees(),
+	}
+}
+
+// DemarrerSnapshot déclenche un snapshot depuis ce site.
+func (c *Controleur) DemarrerSnapshot() {
+	c.Estampille.Incrementer()
+
+	snapshotID := c.Estampille.GetValeur()
+	c.Snapshot.Demarrer(snapshotID, c.CapturerEtatLocal())
+
+	c.Journaliser("SNAPSHOT démarré id=%d", snapshotID)
+
+	msg := EncoderMessageControle(c.SiteID, TypeMarker, c.Estampille.GetValeur())
+	msg += FormatKeyVal(SeparateurChamps, "sid", strconv.Itoa(snapshotID))
+	c.Envoyer(msg)
+}
+
+// SurMarker traite la réception d'un marker de snapshot.
+func (c *Controleur) SurMarker(srcID int, hrecu int, snapshotID int) {
+	c.Estampille.Recaler(hrecu)
+
+	if !c.Snapshot.EnCours {
+		c.Snapshot.Demarrer(snapshotID, c.CapturerEtatLocal())
+		c.Journaliser("SNAPSHOT reçu/démarré id=%d depuis S%d", snapshotID, srcID)
+
+		msg := EncoderMessageControle(c.SiteID, TypeMarker, c.Estampille.GetValeur())
+		msg += FormatKeyVal(SeparateurChamps, "sid", strconv.Itoa(snapshotID))
+		c.Envoyer(msg)
+	}
+
+	c.Snapshot.RecevoirMarker(srcID)
+	c.Journaliser("MARKER reçu de S%d pour snapshot id=%d", srcID, snapshotID)
+
+	if c.Snapshot.EstTermine(c.SiteID, NombreSites) {
+		c.Journaliser("SNAPSHOT terminé id=%d état=%+v canaux=%+v",
+			c.Snapshot.ID,
+			c.Snapshot.EtatLocal,
+			c.Snapshot.MessagesCanaux,
+		)
+		c.Snapshot.Terminer()
+	}
 }
 
 // endregion
@@ -158,6 +213,11 @@ func (c *Controleur) TraiterMsgAppli(msg string) {
 		return
 	}
 
+	if m.TrouverValeur("snapshot") != "" {
+		c.DemarrerSnapshot()
+		return
+	}
+
 	c.Estampille.Incrementer()
 	c.Journaliser("MSG APPLI ordinaire → encapsule hlg=%d", c.Estampille.GetValeur())
 	msgEncapsule := FormatKeyVal(SeparateurChamps, "msg", msg)
@@ -204,6 +264,11 @@ func (c *Controleur) TraiterMsgControle(msg string) {
 
 	case TypeAccuse:
 		c.SurAccuse(srcID, hrecu)
+
+	case TypeMarker:
+		sSnapshotID := m.TrouverValeur("sid")
+		snapshotID, _ := strconv.Atoi(sSnapshotID)
+		c.SurMarker(srcID, hrecu, snapshotID)
 
 	default:
 		c.Journaliser("TYPE NON RECONNU '%s'", typeMsg)

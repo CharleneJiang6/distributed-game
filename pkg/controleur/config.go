@@ -13,16 +13,17 @@ const (
 	TypeRequete    = "requete"
 	TypeLiberation = "liberation"
 	TypeAccuse     = "accuse"
+	TypeMarker     = "marker"
 
 	// Séparateur de messages
-	SeparateurChamps  = "/"
-	SeparateurKeyVal  = "="
+	SeparateurChamps = "/"
+	SeparateurKeyVal = "="
 )
 
 type Config struct {
-	SiteID       int
-	NombreSites  int
-	EnAffichage  bool // Activer l'affichage de débogage
+	SiteID      int
+	NombreSites int
+	EnAffichage bool // Activer l'affichage de débogage
 }
 
 func NewConfig(siteID int) *Config {
@@ -35,4 +36,3 @@ func NewConfig(siteID int) *Config {
 		EnAffichage: true,
 	}
 }
-

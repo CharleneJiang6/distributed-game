@@ -26,6 +26,24 @@ func (f *File) GetEntree(siteID int) *EntreeFile {
 	return f.entrees[siteID]
 }
 
+// CopierEntrees retourne une copie de la file pour un snapshot.
+func (f *File) CopierEntrees() map[int]EntreeFileSnapshot {
+	copie := make(map[int]EntreeFileSnapshot)
+
+	for siteID, entree := range f.entrees {
+		if entree == nil {
+			continue
+		}
+
+		copie[siteID] = EntreeFileSnapshot{
+			TypeMsg: entree.TypeMsg,
+			Date:    entree.Date,
+		}
+	}
+
+	return copie
+}
+
 // EstLaPlusAncienne vérifie si la requête du site est la plus ancienne
 func (f *File) EstLaPlusAncienne(siteID int, nombreSites int) bool {
 	maEntree := f.entrees[siteID]
