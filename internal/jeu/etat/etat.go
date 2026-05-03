@@ -3,42 +3,42 @@ package etat
 import (
 	"fmt"
 	"math"
-	constante "sr05_projet/internal/constante"
-	"sr05_projet/internal/jeu/modele"
-	"strings"
 	"sort"
+	constante "sr05_projet/internal/constantes"
+	"sr05_projet/internal/jeu/modeles"
+	"strings"
 )
 
 type EtatJeu struct {
-	Camps   map[int]*modele.Camp
-	Joueurs map[int]*modele.Joueur
+	Camps   map[int]*modeles.Camp
+	Joueurs map[int]*modeles.Joueur
 }
 
-func NewEtatJeu(camps map[int]*modele.Camp, joueurs map[int]*modele.Joueur) *EtatJeu {
+func NewEtatJeu(camps map[int]*modeles.Camp, joueurs map[int]*modeles.Joueur) *EtatJeu {
 	return &EtatJeu{Camps: camps, Joueurs: joueurs}
 }
 
-func (e *EtatJeu) GetCamps() map[int]*modele.Camp {
+func (e *EtatJeu) GetCamps() map[int]*modeles.Camp {
 	return e.Camps
 }
 
-func (e *EtatJeu) GetJoueurs() map[int]*modele.Joueur {
+func (e *EtatJeu) GetJoueurs() map[int]*modeles.Joueur {
 	return e.Joueurs
 }
 
-func (e *EtatJeu) SetCamps(camps map[int]*modele.Camp) {
+func (e *EtatJeu) SetCamps(camps map[int]*modeles.Camp) {
 	e.Camps = camps
 }
 
-func (e *EtatJeu) SetJoueurs(joueurs map[int]*modele.Joueur) {
+func (e *EtatJeu) SetJoueurs(joueurs map[int]*modeles.Joueur) {
 	e.Joueurs = joueurs
 }
 
-func (e *EtatJeu) GetCampById(id int) *modele.Camp {
+func (e *EtatJeu) GetCampById(id int) *modeles.Camp {
 	return e.Camps[id]
 }
 
-func (e *EtatJeu) GetJoueurById(id int) *modele.Joueur {
+func (e *EtatJeu) GetJoueurById(id int) *modeles.Joueur {
 	return e.Joueurs[id]
 }
 
@@ -55,7 +55,7 @@ func (e *EtatJeu) ToString() string {
 	return res
 }
 
-func AfficherCarteTable(camps map[int]*modele.Camp, joueurs map[int]*modele.Joueur) {
+func AfficherCarteTable(camps map[int]*modeles.Camp, joueurs map[int]*modeles.Joueur) {
 	fmt.Println("\n=== ÉTAT GLOBAL DE LA CARTE ===")
 	fmt.Printf("%-5s | %-12s | %-15s | %-7s | %-15s | %s\n", "ID", "Nom", "Propriétaire", "Soldats", "Joueurs Présents", "Connexions")
 	fmt.Println(strings.Repeat("-", 85))
@@ -107,7 +107,7 @@ func AfficherCarteTable(camps map[int]*modele.Camp, joueurs map[int]*modele.Joue
 }
 
 // AfficherCarteGraphique dessine la carte directement dans le terminal
-func AfficherCarteGraphique(camps map[int]*modele.Camp, joueurs map[int]*modele.Joueur) {
+func AfficherCarteGraphique(camps map[int]*modeles.Camp, joueurs map[int]*modeles.Joueur) {
 	const largeur = 100
 	const hauteur = 18
 
@@ -270,4 +270,3 @@ func (etat *EtatJeu) TrouverCampDeRespawn(joueurID int) int {
 	// Si l'équipe n'a plus AUCUN camp, le joueur est éliminé du jeu (respawn impossible)
 	return -1
 }
-

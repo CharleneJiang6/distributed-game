@@ -11,7 +11,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	cs "sr05_projet/internal/constante"
+	cs "sr05_projet/internal/constantes"
 	ej "sr05_projet/internal/jeu/etat"
 )
 

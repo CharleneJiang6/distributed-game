@@ -2,11 +2,11 @@ package action
 
 import (
 	"encoding/json"
-	constante "sr05_projet/internal/constante"
+	constante "sr05_projet/internal/constantes"
 	etat "sr05_projet/internal/jeu/etat"
 
 	"fmt"
-	md "sr05_projet/internal/jeu/modele"
+	md "sr05_projet/internal/jeu/modeles"
 	"time"
 )
 
@@ -360,4 +360,3 @@ func (a *ActionGenererSoldats) Executer(etat *etat.EtatJeu) {
 		fmt.Printf("[DEBUG] Spawn annulé : Le camp %d n'appartient plus au joueur %d\n", a.CampID, a.JoueurID)
 	}
 }
-

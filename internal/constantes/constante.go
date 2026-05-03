@@ -1,4 +1,4 @@
-package constante
+package constantes
 
 const (
 	// Équipes

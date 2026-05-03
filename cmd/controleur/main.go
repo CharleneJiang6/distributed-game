@@ -1,28 +1,27 @@
 package main
 
 import (
-	"os"
+	"flag"
 	"sr05_projet/pkg/affichage"
 	"sr05_projet/pkg/controleur"
-	"strconv"
 )
 
 func main() {
-	// Récupérer l'ID du site depuis la variable d'environnement
-	siteID := controleur.SiteIDParDefaut
-	if envID := os.Getenv("SR05_SITE_ID"); envID != "" {
-		if parsed, err := strconv.Atoi(envID); err == nil && parsed >= 1 && parsed <= controleur.NombreSites {
-			siteID = parsed
-		}
-	}
+	// Définition des flags de ligne de commande
+	var siteID int
+	var nomCtrl string
 
-	// Initialiser l'affichage
-	affichage.Init("controleur")
+	flag.IntVar(&siteID, "id", 0, "ID du site (0-3)")
+	flag.StringVar(&nomCtrl, "nom", "C0", "Nom du contrôleur pour les logs")
+	flag.Parse()
 
-	// Créer la configuration et le contrôleur
+	// Initialiser le système d'affichage avec le nom du contrôleur
+	affichage.Init(nomCtrl)
+
+	// Créer la configuration
 	config := controleur.NewConfig(siteID)
-	ctrl := controleur.NewControleur(config)
 
-	// Démarrer la boucle principale
-	ctrl.Demarrer()
+	// Créer et démarrer l'orchestrateur
+	orchestrateur := controleur.NouvelOrchestateur(config.SiteID, config.NombreSites)
+	orchestrateur.Demarrer()
 }

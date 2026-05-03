@@ -2,8 +2,8 @@ package main
 
 import (
 	"fmt"
+	constante "sr05_projet/internal/constantes"
 	"sr05_projet/internal/jeu"
-	constante "sr05_projet/internal/constante"
 	"sr05_projet/pkg/affichage"
 )
 
@@ -21,4 +21,3 @@ func main() {
 	fmt.Println("Serveur web démarré (à développer)")
 	moteur.AfficherEtat()
 }
-

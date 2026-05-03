@@ -1,7 +1,7 @@
 package main
 
 import (
-	constante "sr05_projet/internal/constante"
+	constante "sr05_projet/internal/constantes"
 	"sr05_projet/internal/jeu/etat"
 	"sr05_projet/pkg/affichage"
 )

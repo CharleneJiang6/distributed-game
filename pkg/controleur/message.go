@@ -1,70 +1,79 @@
 package controleur
 
 import (
+	"strconv"
 	"strings"
 )
 
 // Message représente un message structuré parsé
 type Message struct {
-	Raw    string
-	Fields map[string]string
+	Brut   string
+	Champs map[string]string
 }
 
-// ParseMessage parse un message brut en structure Message
-func ParseMessage(msg string) *Message {
-	result := make(map[string]string)
+// ParserMessage parse un message brut en structure Message
+func ParserMessage(msg string) *Message {
+	champs := make(map[string]string)
 
-	if len(msg) < 4 || !strings.HasPrefix(msg, "/=") {
-		return &Message{Raw: msg, Fields: result}
+	// Vérifier format clé-valeur : doit commencer par ",="
+	if len(msg) < 4 || !strings.HasPrefix(msg, SepChamps+SepCleVal) {
+		return &Message{Brut: msg, Champs: nil}
 	}
 
-	// Récupérer le séparateur de champs
-	sep := msg[0:1]
+	// Découper les paires clé-valeur
+	allKeyVals := strings.Split(msg[1:], SepChamps)
 
-	// Découper en champs
-	allKeyVals := strings.Split(msg[1:], sep)
-
-	for _, keyval := range allKeyVals {
-		if len(keyval) < 2 {
+	for _, keyVal := range allKeyVals {
+		if len(keyVal) < 3 {
 			continue
 		}
-		equ := keyval[0:1]
-		tabkeyval := strings.Split(keyval[1:], equ)
-		if len(tabkeyval) >= 2 {
-			result[tabkeyval[0]] = tabkeyval[1]
+
+		// Format: =cle=valeur
+		tabCleVal := strings.Split(keyVal[1:], SepCleVal)
+		if len(tabCleVal) >= 2 {
+			champs[tabCleVal[0]] = tabCleVal[1]
 		}
 	}
 
-	return &Message{Raw: msg, Fields: result}
+	return &Message{Brut: msg, Champs: champs}
 }
 
-// TrouverValeur récupère la valeur d'une clé dans le message
+// TrouverValeur récupère la valeur associée à une clé
 func (m *Message) TrouverValeur(key string) string {
-	if val, ok := m.Fields[key]; ok {
+	if m.Champs == nil {
+		return ""
+	}
+	if val, ok := m.Champs[key]; ok {
 		return val
 	}
 	return ""
 }
 
-// EstMessageControle vérifie si c'est un message de contrôle
+// EstMessageControle vérifie si c'est un message de contrôle (réseau)
 func (m *Message) EstMessageControle() bool {
-	return m.TrouverValeur("type") != ""
+	return m.Champs != nil && m.TrouverValeur("type") != ""
 }
 
-// FormatKeyVal formate une paire clé-valeur
-func FormatKeyVal(sep, key, val string) string {
-	return sep + "=" + key + "=" + val
+// FormaterMessage crée un message de contrôle formaté
+// Exemple: FormaterMessage("type", "REQ", "hlg", "42", "src", "1")
+// Produit: ,=type=REQ,=hlg=42,=src=1
+func FormaterMessage(clesValeurs ...string) string {
+	if len(clesValeurs)%2 != 0 {
+		return ""
+	}
+
+	var parties []string
+	for i := 0; i < len(clesValeurs); i += 2 {
+		cle := clesValeurs[i]
+		val := clesValeurs[i+1]
+		partie := SepCleVal + cle + SepCleVal + val
+		parties = append(parties, partie)
+	}
+
+	return SepChamps + strings.Join(parties, SepChamps)
 }
 
-// EncoderMessageControle encode un message de contrôle complet
-func EncoderMessageControle(siteID int, typeMsg string, horloge int) string {
-	sep := SeparateurChamps
-
-	msg := FormatKeyVal(sep, "type", typeMsg)
-	msg += FormatKeyVal(sep, "hlg", string(rune(horloge)))
-	msg += FormatKeyVal(sep, "src", string(rune(siteID)))
-
-	return msg
+// FormaterEstampille convertit une estampille en string "(horloge, siteID)"
+func FormaterEstampille(horloge, siteID int) string {
+	return "(" + strconv.Itoa(horloge) + ", " + strconv.Itoa(siteID) + ")"
 }
-
-
