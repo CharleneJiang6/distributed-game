@@ -18,6 +18,8 @@ import (
 	"sr05_projet/internal/jeu/action"
 	etat "sr05_projet/internal/jeu/etat"
 	modele "sr05_projet/internal/jeu/modele"
+	constante "sr05_projet/internal/constantes"
+	"sr05_projet/internal/jeu"
 	"sr05_projet/pkg/affichage"
 	"sr05_projet/pkg/controleur/distribue"
 )

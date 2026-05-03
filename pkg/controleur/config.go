@@ -1,38 +1,41 @@
 package controleur
 
-// Configuration et constantes du contrôleur
-
 const (
-	// Nombre total de sites du jeu
+	// NombreSites représente le nombre total de sites dans le réseau
 	NombreSites = 4
 
-	// Site ID par défaut
-	SiteIDParDefaut = 1
+	// Types de messages réseau
+	TypeREQ    = "REQ"    // Requête d'entrée en section critique
+	TypeREL    = "REL"    // Libération de la section critique
+	TypeACK    = "ACK"    // Accusé de réception
+	TypeUPDATE = "UPDATE" // Mise à jour de l'état répliqué
+	TypeMARKER = "MARKER" // Marqueur pour snapshot distribué
 
-	// Types de messages de contrôle
-	TypeRequete    = "requete"
-	TypeLiberation = "liberation"
-	TypeAccuse     = "accuse"
+	// Messages échangés entre application et contrôleur
+	DemandeSC = "demandeSC" // L'application demande la section critique
+	FinSC     = "finSC"     // L'application libère la section critique
+	Snapshot  = "snapshot"  // L'application demande un snapshot
+	Update    = "update:"   // Préfixe pour les mises à jour (suivi du JSON)
+	DebutSC   = "debutSC"   // Le contrôleur autorise l'entrée en SC
 
-	// Séparateur de messages
-	SeparateurChamps  = "/"
-	SeparateurKeyVal  = "="
+	// Séparateurs pour le format de messages réseau
+	SepChamps = "," // Séparateur entre champs
+	SepCleVal = "=" // Séparateur clé-valeur
 )
 
+// Config représente la configuration d'une instance de contrôleur
 type Config struct {
-	SiteID       int
-	NombreSites  int
-	EnAffichage  bool // Activer l'affichage de débogage
+	SiteID      int // Identifiant unique du site (0 à NombreSites-1)
+	NombreSites int // Nombre total de sites dans le système
 }
 
+// NewConfig crée une nouvelle configuration avec validation du siteID
 func NewConfig(siteID int) *Config {
-	if siteID < 1 || siteID > NombreSites {
-		siteID = SiteIDParDefaut
+	if siteID < 0 || siteID >= NombreSites {
+		siteID = 0
 	}
 	return &Config{
 		SiteID:      siteID,
 		NombreSites: NombreSites,
-		EnAffichage: true,
 	}
 }
-

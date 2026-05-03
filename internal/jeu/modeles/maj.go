@@ -1,4 +1,4 @@
-package modele
+package modeles
 
 type MiseAJour struct {
 	Type    string
@@ -27,4 +27,3 @@ func (m *MiseAJour) SetDonnees(Donnees []byte) {
 func (m *MiseAJour) ToString() string {
 	return "Type: " + m.Type + ", Donnees: " + string(m.Donnees)
 }
-

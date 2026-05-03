@@ -1,10 +1,10 @@
 package jeu
 
 import (
-	constante "sr05_projet/internal/constante"
+	constante "sr05_projet/internal/constantes"
 	"sr05_projet/internal/jeu/action"
 	"sr05_projet/internal/jeu/etat"
-	"sr05_projet/internal/jeu/modele"
+	"sr05_projet/internal/jeu/modeles"
 )
 
 // MoteurJeu orchestre la logique du jeu : états, actions, modèles
@@ -15,7 +15,7 @@ type MoteurJeu struct {
 }
 
 // Initialiser crée une nouvelle instance du moteur avec l'état initial
-func (m *MoteurJeu) Initialiser(camps map[int]*modele.Camp, joueurs map[int]*modele.Joueur, joueurID int) {
+func (m *MoteurJeu) Initialiser(camps map[int]*modeles.Camp, joueurs map[int]*modeles.Joueur, joueurID int) {
 	m.etatActuel = etat.NewEtatJeu(camps, joueurs)
 	m.joueurID = joueurID
 	// Récupérer l'équipe du joueur courant
@@ -55,7 +55,7 @@ func (m *MoteurJeu) AfficherEtat() {
 }
 
 // UpdateEtat met à jour l'état du jeu depuis une mise à jour reçue du réseau
-func (m *MoteurJeu) UpdateEtat(maj *modele.MiseAJour) {
+func (m *MoteurJeu) UpdateEtat(maj *modeles.MiseAJour) {
 	// TODO: Parsing et exécution de la mise à jour
 }
 

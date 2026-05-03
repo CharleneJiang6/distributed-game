@@ -1,4 +1,4 @@
-package modele
+package modeles
 
 import "strconv"
 
@@ -94,4 +94,3 @@ func (c *Camp) RetirerVoisin(voisinId int) {
 		}
 	}
 }
-

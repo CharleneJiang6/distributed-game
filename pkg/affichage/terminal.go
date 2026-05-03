@@ -26,11 +26,6 @@ func Init(name string) {
 	appName = name
 }
 
-// AffichageD affichage normal (debug)
-func AffichageD(origine string, message string) {
-	stderr.Printf(" + [%s %d] %-10.10s : %s\n", appName, pid, origine, message)
-}
-
 // AffichageW affichage warning (orange)
 func AffichageW(origine string, message string) {
 	stderr.Printf("%s * [%s %d] %-10.10s : %s%s\n",
@@ -51,7 +46,6 @@ func AffichageS(origine string, message string) {
 
 // AffichageI affichage info (cyan)
 func AffichageI(origine string, message string, args ...interface{}) {
-	stderr.Printf("%s → [%s %d] %-10.10s : %s%s\n",
+	stderr.Printf("%s + [%s %d] %-10.10s : %s%s\n",
 		Cyan, appName, pid, origine, message, Raz)
 }
-

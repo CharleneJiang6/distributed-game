@@ -1,4 +1,4 @@
-package distribue
+package distribues
 
 // HorlogeVectorielle gère les horloges vectorielles
 type HorlogeVectorielle struct {

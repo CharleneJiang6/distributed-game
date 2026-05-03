@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
-	constante "sr05_projet/internal/constante"
+	constante "sr05_projet/internal/constantes"
 	"sr05_projet/internal/jeu"
 	"sr05_projet/pkg/affichage"
 	"strings"
