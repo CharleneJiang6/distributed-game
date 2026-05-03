@@ -754,10 +754,10 @@ document.getElementById('btn-send').addEventListener('click', () => {
   let msg;
   if (mode === 'soldats') {
     const qty = parseInt(document.getElementById('qty-slider').value);
-    msg = { type: 'envoyer_soldats', campSourceID: selectedSrc, campDestinationID: selectedDst, nombreSoldats: qty };
+    msg = { type: 'EnvoyerSoldats', campSourceID: selectedSrc, campDestinationID: selectedDst, nombreSoldats: qty };
     log(`Envoi: Camp ${selectedSrc} → Camp ${selectedDst} (${qty} soldats)`, 'ok');
   } else {
-    msg = { type: 'deplacer_joueur', campSourceID: selectedSrc, campDestinationID: selectedDst };
+    msg = { type: 'DeplacerJoueur', campSourceID: selectedSrc, campDestinationID: selectedDst };
     log(`Déplacement héros: Camp ${selectedSrc} → Camp ${selectedDst}`, 'ok');
   }
 

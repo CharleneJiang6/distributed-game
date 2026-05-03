@@ -8,20 +8,21 @@ import (
 	"html/template"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
+	"net/url"
 	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
-	constante "sr05_projet/internal/constante"
 	"sr05_projet/internal/jeu/action"
 	etat "sr05_projet/internal/jeu/etat"
-	modele "sr05_projet/internal/jeu/modele"
+	//jeu "sr05_projet/internal/jeu/action"
+	modele "sr05_projet/internal/jeu/modeles"
 	constante "sr05_projet/internal/constantes"
-	"sr05_projet/internal/jeu"
 	"sr05_projet/pkg/affichage"
-	"sr05_projet/pkg/controleur/distribue"
+	"sr05_projet/pkg/controleur"
 )
 
 // ─── Structures ───────────────────────────────────────────────────────────────
@@ -38,18 +39,16 @@ type ClientPageData struct {
 
 // MoteurJeu encapsule l'état du jeu avec mutex
 type MoteurJeu struct {
-	mu    sync.RWMutex
-	etat  *etat.EtatJeu
+	mu   sync.RWMutex
+	etat *etat.EtatJeu
 }
 
 func NewMoteurJeu(camps map[int]*modele.Camp, joueurs map[int]*modele.Joueur) *MoteurJeu {
-	// Copie profonde des camps
 	campsCopie := make(map[int]*modele.Camp)
 	for id, c := range camps {
 		copie := modele.NewCamp(c.GetId(), c.GetNom(), c.GetNbSoldats(), c.GetVoisins(), c.GetProprietaireId())
 		campsCopie[id] = copie
 	}
-	// Copie profonde des joueurs
 	joueursCopie := make(map[int]*modele.Joueur)
 	for id, j := range joueurs {
 		copie := modele.NewJoueur(j.GetId(), j.GetEquipeId(), j.GetCampActuelId(), j.GetBaseApparitionId(), j.GetEstVivant(), j.GetPseudonyme())
@@ -76,13 +75,33 @@ func (m *MoteurJeu) GetEtat() *etat.EtatJeu {
 	return m.etat
 }
 
+// ActionRequest représente une action à exécuter localement (après obtention de la SC)
+type ActionRequest struct {
+	Type string
+	Src  int
+	Dst  int
+	Qty  float64
+	Camp    int
+	j_id  int
+}
+
 // ─── Serveur ──────────────────────────────────────────────────────────────────
 
 type Server struct {
-	joueurID   int
-	siteID     int
-	moteur     *MoteurJeu
-	estampille *distribue.Estampille
+	joueurID int
+	siteID   int // 1..4
+	moteur   *MoteurJeu
+
+	// Contrôleur distribué
+	orchestrateur    *controleur.Orchestrateur
+	ctrlStdinWriter  *os.File // écriture vers stdin du contrôleur
+	ctrlStdoutReader *os.File // lecture depuis stdout du contrôleur
+
+	// Canal pour récupérer l'autorisation debutSC
+	debutSCChan chan struct{}
+
+	// Canal pour les actions à exécuter (sérialise l’accès SC)
+	actionReqChan chan ActionRequest
 
 	// WebSocket clients
 	wsMu      sync.RWMutex
@@ -91,23 +110,56 @@ type Server struct {
 
 	// Peers TCP
 	peersMu sync.RWMutex
-	peers   map[int]net.Conn
+	peers   map[int]net.Conn // peerID (1..4) -> connexion
 }
 
-// Ports TCP par site (pour le réseau peer-to-peer)
 var sitePorts = map[int]int{1: 9001, 2: 9002, 3: 9003, 4: 9004}
 
 func NewServer(joueurID, siteID int) *Server {
 	affichage.Init("web")
-	return &Server{
-		joueurID:   joueurID,
-		siteID:     siteID,
-		moteur:     NewMoteurJeu(constante.Camps, constante.Joueurs),
-		estampille: distribue.NewEstampille(),
-		wsClients:  make(map[*websocket.Conn]bool),
-		upgrader:   websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }},
-		peers:      make(map[int]net.Conn),
+
+	// ID pour le contrôleur : 0‑based
+	ctrlSiteID := siteID - 1
+	orch := controleur.NouvelOrchestateur(ctrlSiteID, controleur.NombreSites)
+
+	// Création des pipes pour rediriger stdin/stdout du contrôleur
+	stdinR, stdinW, err := os.Pipe()
+	if err != nil {
+		panic(fmt.Sprintf("création pipe stdin: %v", err))
 	}
+	stdoutR, stdoutW, err := os.Pipe()
+	if err != nil {
+		panic(fmt.Sprintf("création pipe stdout: %v", err))
+	}
+
+	// Remplacement des flux standard pour le contrôleur
+	os.Stdin = stdinR
+	os.Stdout = stdoutW
+
+	// Lancement de la boucle du contrôleur
+	go orch.Demarrer()
+
+	s := &Server{
+		joueurID:         joueurID,
+		siteID:           siteID,
+		moteur:           NewMoteurJeu(constante.Camps, constante.Joueurs),
+		orchestrateur:    orch,
+		ctrlStdinWriter:  stdinW,
+		ctrlStdoutReader: stdoutR,
+		debutSCChan:      make(chan struct{}),
+		actionReqChan:    make(chan ActionRequest, 10),
+		wsClients:        make(map[*websocket.Conn]bool),
+		upgrader:         websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }},
+		peers:            make(map[int]net.Conn),
+	}
+
+	// Goroutine qui lit la sortie du contrôleur et la dispatche
+	go s.processControllerOutput()
+
+	// Goroutine qui exécute séquentiellement les actions (avec demande SC)
+	go s.processActions()
+
+	return s
 }
 
 // ─── WebSocket ────────────────────────────────────────────────────────────────
@@ -126,7 +178,6 @@ func (s *Server) wsUnregister(conn *websocket.Conn) {
 	s.wsMu.Unlock()
 }
 
-// pushState envoie l'état courant à tous les clients WebSocket locaux
 func (s *Server) pushState() {
 	e := s.moteur.GetEtat()
 
@@ -156,7 +207,7 @@ func (s *Server) pushState() {
 	update := StateUpdate{
 		Camps:     campsJSON,
 		Joueurs:   joueursJSON,
-		Timestamp: s.estampille.GetValeur(),
+		Timestamp: int(time.Now().UnixMilli()),
 	}
 
 	s.wsMu.RLock()
@@ -177,10 +228,8 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	s.wsRegister(conn)
 	defer s.wsUnregister(conn)
 
-	// Envoyer l'état initial
 	s.pushState()
 
-	// Boucle de réception des actions du navigateur
 	for {
 		var msg map[string]interface{}
 		if err := conn.ReadJSON(&msg); err != nil {
@@ -190,61 +239,140 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ─── Actions ──────────────────────────────────────────────────────────────────
+// ─── Actions du client Web ────────────────────────────────────────────────────
 
-// handleActionFromClient traite une action reçue du navigateur local
 func (s *Server) handleActionFromClient(msg map[string]interface{}) {
 	actType, _ := msg["type"].(string)
 
+	var req ActionRequest
 	switch actType {
-	case "envoyer_soldats":
-		src := int(msg["campSourceID"].(float64))
-		dst := int(msg["campDestinationID"].(float64))
-		qty := int(msg["nombreSoldats"].(float64))
-
-		act := &action.ActionEnvoyerSoldats{
-			JoueurID:          s.joueurID,
-			CampSourceID:      src,
-			CampDestinationID: dst,
-			NombreSoldats:     float64(qty),
+	case "EnvoyerSoldats":
+		req = ActionRequest{
+			Type:   "EnvoyerSoldats",
+			j_id:   s.joueurID,
+			Src:    int(msg["campSourceID"].(float64)),
+			Dst:    int(msg["campDestinationID"].(float64)),
+			Qty:    float64(int(msg["nombreSoldats"].(float64))),
 		}
-		if !s.moteur.ExecuterAction(act) {
-			affichage.AffichageE("web", fmt.Sprintf("Action envoyer_soldats invalide: src=%d dst=%d qty=%d", src, dst, qty))
-			return
+	case "DeplacerJoueur":
+		req = ActionRequest{
+			Type:   "DeplacerJoueur",
+			j_id:   s.joueurID,
+			Src:    int(msg["campSourceID"].(float64)),
+			Dst:    int(msg["campDestinationID"].(float64)),
 		}
-		s.estampille.Incrementer()
-		actionMsg := fmt.Sprintf("action=envoyer_soldats src=%d dst=%d qty=%d joueur=%d hlg=%d", src, dst, qty, s.joueurID, s.estampille.GetValeur())
-		s.broadcastToPeers(actionMsg, -1)
-		affichage.AffichageS("web", fmt.Sprintf("envoyer_soldats exécuté et propagé: %s", actionMsg))
-
-	case "deplacer_joueur":
-		src := int(msg["campSourceID"].(float64))
-		dst := int(msg["campDestinationID"].(float64))
-
-		act := &action.ActionDeplacerJoueur{
-			JoueurID:          s.joueurID,
-			CampSourceID:      src,
-			CampDestinationID: dst,
-		}
-		if !s.moteur.ExecuterAction(act) {
-			affichage.AffichageE("web", fmt.Sprintf("Action deplacer_joueur invalide: src=%d dst=%d", src, dst))
-			return
-		}
-		s.estampille.Incrementer()
-		actionMsg := fmt.Sprintf("action=deplacer_joueur src=%d dst=%d joueur=%d hlg=%d", src, dst, s.joueurID, s.estampille.GetValeur())
-		s.broadcastToPeers(actionMsg, -1)
-		affichage.AffichageS("web", fmt.Sprintf("deplacer_joueur exécuté et propagé: %s", actionMsg))
-
 	default:
 		affichage.AffichageW("web", fmt.Sprintf("Action inconnue: %s", actType))
 		return
 	}
 
-	s.pushState()
+	s.actionReqChan <- req
 }
 
-// parseAndExecuteAction parse un message d'action texte et l'exécute sur le moteur local
-func (s *Server) parseAndExecuteAction(msg string) bool {
+// ─── Exécution séquentielle avec SC ──────────────────────────────────────────
+
+func (s *Server) processActions() {
+	for req := range s.actionReqChan {
+		// Demander la section critique
+		s.ecrireControleur(controleur.DemandeSC)
+		affichage.AffichageI("web", "attente debutSC...")
+
+		// Attendre l’autorisation
+		<-s.debutSCChan
+		affichage.AffichageS("web", "debutSC reçu")
+
+		// Exécution locale
+		var act action.Action
+		switch req.Type {
+		case "EnvoyerSoldats":
+			act = &action.ActionEnvoyerSoldats{
+				JoueurID:          req.j_id,
+				CampSourceID:      req.Src,
+				CampDestinationID: req.Dst,
+				NombreSoldats:     req.Qty,
+			}
+		case "DeplacerJoueur":
+			act = &action.ActionDeplacerJoueur{
+				JoueurID:          req.j_id,
+				CampSourceID:      req.Src,
+				CampDestinationID: req.Dst,
+			}
+		case "GenererSoldats":
+			act = &action.ActionGenererSoldats{
+				JoueurID: req.j_id,
+				CampID:   req.Camp,
+				Quantite: int(req.Qty),
+			}
+		default:
+			affichage.AffichageW("web", fmt.Sprintf("Type d'action inconnu: %s", req.Type))
+			s.ecrireControleur(controleur.FinSC)
+			continue
+		}
+
+		donneesJSON, err := action.TraiterAction(act, s.moteur.GetEtat())
+		if err != nil {
+			affichage.AffichageE("web", fmt.Sprintf("échec sérialisation réseau: %v", err))
+			s.ecrireControleur(controleur.FinSC) // ne pas oublier de libérer la SC
+			continue
+		}
+		act.Executer(s.moteur.GetEtat())
+		s.pushState()
+		encoded := url.QueryEscape(string(donneesJSON))
+		s.ecrireControleur(controleur.Update + encoded)
+		s.ecrireControleur(controleur.FinSC)
+		affichage.AffichageI("web", "finSC envoyé")
+	}
+}
+
+// ecrireControleur écrit une ligne dans le stdin du contrôleur
+func (s *Server) ecrireControleur(msg string) {
+	fmt.Fprintln(s.ctrlStdinWriter, msg)
+}
+
+// formatActionMessage transforme une ActionRequest en chaîne propagation
+func formatActionMessage(req ActionRequest) string {
+	switch req.Type {
+	case "EnvoyerSoldats":
+		return fmt.Sprintf("envoyer_soldats j_id=%d src=%d dst=%d qty=%d ",
+			req.Src, req.Dst, int(req.Qty), req.j_id)
+	case "DeplacerJoueur":
+		return fmt.Sprintf("deplacer_joueur j_id=%d src=%d dst=%d ",
+			req.j_id, req.Src, req.Dst)
+	default:
+		return ""
+	}
+}
+
+// ─── Lecture de la sortie du contrôleur ──────────────────────────────────────
+
+func (s *Server) processControllerOutput() {
+    scanner := bufio.NewScanner(s.ctrlStdoutReader)
+    for scanner.Scan() {
+        line := scanner.Text()
+        if line == "" {
+            continue
+        }
+
+        switch {
+        case line == controleur.DebutSC:
+            select {
+            case s.debutSCChan <- struct{}{}:
+            default:
+                affichage.AffichageW("web", "debutSC reçu mais personne en attente")
+            }
+
+        case strings.HasPrefix(line, controleur.SepChamps+controleur.SepCleVal):
+            netMsg := convertCtrlIDsToNet(line)
+            s.broadcastToPeers(netMsg, -1)
+
+        default:
+            affichage.AffichageW("web", fmt.Sprintf("sortie contrôleur inconnue: %s", line))
+        }
+    }
+}
+
+// applyRemoteUpdate parse un message applicatif et l’exécute localement
+func (s *Server) applyRemoteUpdate(msg string) {
 	parts := strings.Fields(msg)
 	vals := make(map[string]string)
 	for _, p := range parts {
@@ -253,9 +381,6 @@ func (s *Server) parseAndExecuteAction(msg string) bool {
 			vals[kv[0]] = kv[1]
 		}
 	}
-
-	hlg, _ := strconv.Atoi(vals["hlg"])
-	s.estampille.Recaler(hlg)
 
 	src, _ := strconv.Atoi(vals["src"])
 	dst, _ := strconv.Atoi(vals["dst"])
@@ -277,27 +402,75 @@ func (s *Server) parseAndExecuteAction(msg string) bool {
 			CampSourceID:      src,
 			CampDestinationID: dst,
 		}
+	case "generer_soldats":
+		camp, _ := strconv.Atoi(vals["camp"])
+		qty, _ := strconv.Atoi(vals["qty"])
+		act = &action.ActionGenererSoldats{
+			JoueurID: joueurID,
+			CampID:   camp,
+			Quantite: qty,
+		}
 	default:
-		affichage.AffichageW("web", fmt.Sprintf("Action peer inconnue: %s", vals["action"]))
-		return false
+		affichage.AffichageW("web", fmt.Sprintf("update distant inconnu: %s", vals["action"]))
+		return
 	}
 
 	if s.moteur.ExecuterAction(act) {
-		affichage.AffichageS("web", fmt.Sprintf("Action peer '%s' exécutée: joueur=%d src=%d dst=%d", vals["action"], joueurID, src, dst))
 		s.pushState()
-		return true
+		affichage.AffichageS("web", fmt.Sprintf("update distant exécuté: %s", msg))
+	} else {
+		affichage.AffichageE("web", fmt.Sprintf("update distant invalide: %s", msg))
 	}
-
-	affichage.AffichageE("web", fmt.Sprintf("Action peer '%s' invalide: joueur=%d src=%d dst=%d", vals["action"], joueurID, src, dst))
-	return false
 }
 
-// ─── Réseau TCP peer-to-peer ──────────────────────────────────────────────────
+// ─── Conversion d'identifiants réseau ↔ contrôleur ──────────────────────────
+
+// convertCtrlIDsToNet convertit les IDs 0‑based → 1‑based (src, dest)
+func convertCtrlIDsToNet(msg string) string {
+	return replaceIDs(msg, +1)
+}
+
+// convertNetIDsToCtrl convertit les IDs 1‑based → 0‑based (src, dest)
+func convertNetIDsToCtrl(msg string) string {
+	return replaceIDs(msg, -1)
+}
+
+func replaceIDs(msg string, delta int) string {
+	replacer := func(field string) string {
+		kv := strings.SplitN(field, "=", 2)
+		if len(kv) != 2 {
+			return field
+		}
+		val, err := strconv.Atoi(kv[1])
+		if err != nil {
+			return field
+		}
+		return kv[0] + "=" + strconv.Itoa(val+delta)
+	}
+
+	// Découpage selon ",="
+	champs := strings.Split(msg, ",=")
+	for i, ch := range champs {
+		if i == 0 {
+			champs[i] = strings.TrimPrefix(ch, ",")
+			if champs[i] == "" {
+				continue
+			}
+		}
+		if strings.HasPrefix(ch, "src") || strings.HasPrefix(ch, "dest") {
+			champs[i] = replacer(ch)
+		}
+	}
+	return strings.Join(champs, ",=")
+}
+
+// ─── Réseau TCP (peers) ──────────────────────────────────────────────────────
 
 func (s *Server) broadcastToPeers(msg string, exceptID int) {
 	s.peersMu.RLock()
 	defer s.peersMu.RUnlock()
 	if len(s.peers) == 0 {
+		// Ce n'est pas une erreur bloquante, juste un avertissement
 		affichage.AffichageW("web", "Aucun peer connecté — message non propagé !")
 		return
 	}
@@ -305,20 +478,11 @@ func (s *Server) broadcastToPeers(msg string, exceptID int) {
 		if id == exceptID {
 			continue
 		}
-		affichage.AffichageI("web", fmt.Sprintf("→ Envoi action au peer %d", id))
+		affichage.AffichageI("web", fmt.Sprintf("→ Envoi message peer %d", id))
 		if _, err := fmt.Fprintln(conn, msg); err != nil {
 			affichage.AffichageE("web", fmt.Sprintf("Erreur envoi peer %d: %v", id, err))
 		}
 	}
-}
-
-func (s *Server) handlePeerMessage(msg string, fromID int) {
-	affichage.AffichageI("web", fmt.Sprintf("← Message reçu du peer %d: %s", fromID, msg))
-	if !strings.HasPrefix(msg, "action=") {
-		affichage.AffichageW("web", fmt.Sprintf("Message peer ignoré (pas une action): %s", msg))
-		return
-	}
-	s.parseAndExecuteAction(msg)
 }
 
 func (s *Server) connectToPeers() {
@@ -332,7 +496,6 @@ func (s *Server) connectToPeers() {
 		go s.dialPeer(peerID, fmt.Sprintf("localhost:%d", port))
 	}
 
-	// Log périodique des peers connectés
 	go func() {
 		for {
 			time.Sleep(5 * time.Second)
@@ -356,7 +519,6 @@ func (s *Server) dialPeer(peerID int, addr string) {
 			continue
 		}
 
-		// Handshake : envoyer notre ID
 		fmt.Fprintf(conn, "HELLO siteID=%d\n", s.siteID)
 
 		s.peersMu.Lock()
@@ -414,24 +576,40 @@ func (s *Server) handleIncomingPeer(conn net.Conn) {
 	s.peers[peerID] = conn
 	s.peersMu.Unlock()
 
-	affichage.AffichageS("web", fmt.Sprintf("Peer %d enregistré (entrant) — peers total: %d", peerID, func() int {
-		s.peersMu.RLock(); defer s.peersMu.RUnlock(); return len(s.peers)
-	}()))
+	affichage.AffichageS("web", fmt.Sprintf("Peer %d enregistré (entrant)", peerID))
 
 	s.readPeerMessages(conn, peerID)
-
-	s.peersMu.Lock()
-	delete(s.peers, peerID)
-	s.peersMu.Unlock()
-	affichage.AffichageW("web", fmt.Sprintf("Peer %d déconnecté", peerID))
 }
 
 func (s *Server) readPeerMessages(conn net.Conn, peerID int) {
 	scanner := bufio.NewScanner(conn)
 	for scanner.Scan() {
 		msg := scanner.Text()
-		if msg != "" {
-			s.handlePeerMessage(msg, peerID)
+		if msg == "" {
+			continue
+		}
+
+		// Les messages commençant par ",=" sont des messages de contrôle
+		if strings.HasPrefix(msg, ",=type=UPDATE") {
+			m := controleur.ParserMessage(msg)
+			encoded := m.TrouverValeur("msg")
+			if encoded != "" {
+				// Décodage URL
+				jsonData, err := url.QueryUnescape(encoded)
+				if err != nil {
+					affichage.AffichageE("web", fmt.Sprintf("décodage URL échec: %v", err))
+				} else {
+					act, err := action.DecoderActionReseau([]byte(jsonData))
+					if err != nil {
+						affichage.AffichageE("web", fmt.Sprintf("décodage action échec: %v", err))
+					} else if s.moteur.ExecuterAction(act) {
+						s.pushState()
+						affichage.AffichageS("web", fmt.Sprintf("action distante appliquée (peer %d)", peerID))
+					} else {
+						affichage.AffichageE("web", "action distante invalide")
+					}
+				}
+			}
 		}
 	}
 }
@@ -468,7 +646,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"joueurs":       joueursResp,
 		"joueurLocalId": s.joueurID,
 		"siteID":        s.siteID,
-		"timestamp":     s.estampille.GetValeur(),
+		"timestamp":     time.Now().UnixMilli(),
 	})
 }
 
