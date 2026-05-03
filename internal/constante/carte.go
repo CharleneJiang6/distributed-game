@@ -4,12 +4,12 @@ import "sr05_projet/internal/jeu/modele"
 
 var (
 	Camp1   = modele.NewCamp(APPARITIONBLEU1, "Camp 1", 10, []int{5, 6}, 1)
-	Camp2   = modele.NewCamp(APPARITIONROUGE1, "Camp 3", 10, []int{8, 9}, 3)
-	Camp3   = modele.NewCamp(APPARITIONBLEU2, "Camp 2", 10, []int{5, 6}, 2)
+	Camp2   = modele.NewCamp(APPARITIONROUGE1, "Camp 2", 10, []int{8, 9}, 2)
+	Camp3   = modele.NewCamp(APPARITIONBLEU2, "Camp 3", 10, []int{5, 6}, 3)
 	Camp4   = modele.NewCamp(APPARITIONROUGE2, "Camp 4", 10, []int{8, 9}, 4)
 	Joueur1 = modele.NewJoueur(1, BLEU, APPARITIONBLEU1, APPARITIONBLEU1, VIVANT, "Joueur 1")
-	Joueur2 = modele.NewJoueur(2, BLEU, APPARITIONBLEU2, APPARITIONBLEU2, VIVANT, "Joueur 2")
-	Joueur3 = modele.NewJoueur(3, ROUGE, APPARITIONROUGE1, APPARITIONROUGE1, VIVANT, "Joueur 3")
+	Joueur2 = modele.NewJoueur(2, ROUGE, APPARITIONROUGE1, APPARITIONROUGE1, VIVANT, "Joueur 2")
+	Joueur3 = modele.NewJoueur(3, BLEU, APPARITIONBLEU2, APPARITIONBLEU2, VIVANT, "Joueur 3")
 	Joueur4 = modele.NewJoueur(4, ROUGE, APPARITIONROUGE2, APPARITIONROUGE2, VIVANT, "Joueur 4")
 
 	Camp5 = modele.NewCamp(5, "Camp 5", 0, []int{1, 2, 7})
