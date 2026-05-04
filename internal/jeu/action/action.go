@@ -2,11 +2,11 @@ package action
 
 import (
 	"encoding/json"
+	"fmt"
 	constante "sr05_projet/internal/constantes"
 	etat "sr05_projet/internal/jeu/etat"
-
-	"fmt"
 	md "sr05_projet/internal/jeu/modeles"
+	"sr05_projet/pkg/affichage"
 	"time"
 )
 
@@ -75,7 +75,7 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 
 	if joueurAttaquant.GetEstElimine() == constante.ELIMINE || joueurAttaquant.GetEstVivant() != constante.VIVANT || proprietaireCamp == nil || proprietaireCamp.GetEquipeId() != joueurAttaquant.GetEquipeId() || campSource.GetNbSoldats() < nbSoldats {
 		// L'action n'est plus valide au moment de l'exécution (ex: le joueur a été tué entre temps, ou les soldats ont été utilisés dans une autre action)
-		fmt.Printf("[DEBUG] Action EnvoyerSoldats annulée : Incohérence (mort, perte du camp ou manque de soldats) pour le joueur %d\n", a.JoueurID)
+		affichage.AffichageW("app", fmt.Sprintf("[DEBUG] Action EnvoyerSoldats annulée : Incohérence (mort, perte du camp ou manque de soldats) pour le joueur %d\n", a.JoueurID))
 		return
 	}
 
@@ -134,18 +134,18 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 
 			// Le héros défenseur meurt dans l'assaut
 			if herosDefenseur != nil {
-				fmt.Printf("\n⚔️ Le camp %d est tombé ! Le héros ennemi (Joueur %d) a été tué dans l'assaut !\n", a.CampDestinationID, herosDefenseur.GetId())
+				affichage.AffichageS("app", fmt.Sprintf("\n⚔️ Le camp %d est tombé ! Le héros ennemi (Joueur %d) a été tué dans l'assaut !\n", a.CampDestinationID, herosDefenseur.GetId()))
 
 				nouveauCamp := etat.TrouverCampDeRespawn(herosDefenseur.GetId())
 				if nouveauCamp == -1 {
 					herosDefenseur.SetEstElimine(constante.ELIMINE)
 					herosDefenseur.SetCampActuelId(-1)
-					fmt.Printf("💀 JOUEUR %d ÉLIMINÉ : Plus aucune base de repli !\n", herosDefenseur.GetId())
+					affichage.AffichageS("app", fmt.Sprintf("💀 JOUEUR %d ÉLIMINÉ : Plus aucune base de repli !\n", herosDefenseur.GetId()))
 				} else {
 					herosDefenseur.SetEstVivant(constante.MORT)
 					herosDefenseur.SetTimerRespawn(time.Now().Unix() + 10)
 					herosDefenseur.SetCampActuelId(nouveauCamp)
-					fmt.Printf("⏳ Joueur %d respawn au Camp %d dans 10s...\n", herosDefenseur.GetId(), nouveauCamp)
+					affichage.AffichageS("app", fmt.Sprintf("⏳ Joueur %d respawn au Camp %d dans 10s...\n", herosDefenseur.GetId(), nouveauCamp))
 				}
 			}
 
@@ -165,18 +165,18 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 				} else {
 					// Le héros meurt car la force restante ne couvre plus sa "santé"
 					campDestination.SetNbSoldats(0)
-					fmt.Printf("\n⚔️ L'assaut a été repoussé, mais le héros défenseur (Joueur %d) y a laissé la vie !\n", herosDefenseur.GetId())
+					affichage.AffichageS("app", fmt.Sprintf("\n⚔️ L'assaut a été repoussé, mais le héros défenseur (Joueur %d) y a laissé la vie !\n", herosDefenseur.GetId()))
 
 					nouveauCamp := etat.TrouverCampDeRespawn(herosDefenseur.GetId())
 					if nouveauCamp == -1 {
 						herosDefenseur.SetEstElimine(constante.ELIMINE)
 						herosDefenseur.SetCampActuelId(-1)
-						fmt.Printf("💀 JOUEUR %d ÉLIMINÉ : Plus de base de repli !\n", herosDefenseur.GetId())
+						affichage.AffichageS("app", fmt.Sprintf("💀 JOUEUR %d ÉLIMINÉ : Plus de base de repli !\n", herosDefenseur.GetId()))
 					} else {
 						herosDefenseur.SetEstVivant(constante.MORT)
 						herosDefenseur.SetTimerRespawn(time.Now().Unix() + 10)
 						herosDefenseur.SetCampActuelId(nouveauCamp)
-						fmt.Printf("⏳ Joueur %d respawn au Camp %d dans 10s...\n", herosDefenseur.GetId(), nouveauCamp)
+						affichage.AffichageS("app", fmt.Sprintf("⏳ Joueur %d respawn au Camp %d dans 10s...\n", herosDefenseur.GetId(), nouveauCamp))
 					}
 				}
 			} else {
@@ -259,7 +259,7 @@ func (a *ActionDeplacerJoueur) Executer(etat *etat.EtatJeu) {
 	}
 
 	if joueurAttaquant.GetEstVivant() != constante.VIVANT || joueurAttaquant.GetCampActuelId() != a.CampSourceID {
-		fmt.Printf("[DEBUG] Déplacement annulé : Le joueur %d est mort ou n'est plus sur le camp source %d\n", a.JoueurID, a.CampSourceID)
+		affichage.AffichageW("app", fmt.Sprintf("[DEBUG] Déplacement annulé : Le joueur %d est mort ou n'est plus sur le camp source %d\n", a.JoueurID, a.CampSourceID))
 		return
 	}
 	//Vérification de camp allié ou ennemi
@@ -313,13 +313,13 @@ func (a *ActionDeplacerJoueur) Executer(etat *etat.EtatJeu) {
 
 			// Le héros meurt et est retiré du camp
 			// Le joueur est téléporté à sa base d'origine
-			fmt.Println("Mort du héros ! Recherche d'un point de respawn...")
+			affichage.AffichageS("app", "Mort du héros ! Recherche d'un point de respawn...")
 			nouveauCamp := etat.TrouverCampDeRespawn(joueurAttaquant.GetId())
 			if nouveauCamp == -1 {
 				//Elimination du joueur : plus aucune base alliée disponible pour le respawn
 				joueurAttaquant.SetEstElimine(constante.ELIMINE)
 				joueurAttaquant.SetCampActuelId(-1) // Le joueur n'est plus sur la carte
-				fmt.Printf("\n💀 JOUEUR %d ÉLIMINÉ : Plus aucune base alliée disponible !\n", a.JoueurID)
+				affichage.AffichageS("app", fmt.Sprintf("\n💀 JOUEUR %d ÉLIMINÉ : Plus aucune base alliée disponible !\n", a.JoueurID))
 			} else {
 				// Mort temporaire du joueur, avec respawn après un délai
 				joueurAttaquant.SetEstVivant(constante.MORT)
@@ -327,7 +327,7 @@ func (a *ActionDeplacerJoueur) Executer(etat *etat.EtatJeu) {
 				joueurAttaquant.SetTimerRespawn(time.Now().Unix() + 10)
 				// On le place virtuellement sur son futur camp de respawn (mais il est invisible/inactif)
 				joueurAttaquant.SetCampActuelId(nouveauCamp)
-				fmt.Printf("\n⏳ Joueur %d est mort. Respawn au Camp %d dans 10s...\n", a.JoueurID, nouveauCamp)
+				affichage.AffichageS("app", fmt.Sprintf("\n⏳ Joueur %d est mort. Respawn au Camp %d dans 10s...\n", a.JoueurID, nouveauCamp))
 			}
 		}
 	}
@@ -366,7 +366,7 @@ func (a *ActionGenererSoldats) Executer(etat *etat.EtatJeu) {
 
 	} else {
 		// Le camp a été capturé entre la création de l'action et son exécution; on ne fait rien
-		fmt.Printf("[DEBUG] Spawn annulé : Le camp %d n'appartient plus au joueur %d\n", a.CampID, a.JoueurID)
+		affichage.AffichageW("app", fmt.Sprintf("[DEBUG] Spawn annulé : Le camp %d n'appartient plus au joueur %d\n", a.CampID, a.JoueurID))
 	}
 }
 
@@ -397,7 +397,7 @@ func (a *ActionVerifierRespawn) Executer(etat *etat.EtatJeu) {
 	if joueur == nil {
 		return
 	}
-	if !joueur.GetEstVivant(){
+	if !joueur.GetEstVivant() {
 		// Le joueur est mort et on vérifie si son timer de respawn est écoulé et qu'il peut réapparaître
 		if time.Now().Unix() >= joueur.GetTimerRespawn() {
 			// Le timer est écoulé, le joueur peut respawn
@@ -405,9 +405,8 @@ func (a *ActionVerifierRespawn) Executer(etat *etat.EtatJeu) {
 			if nouveauCamp != -1 {
 				joueur.SetEstVivant(constante.VIVANT)
 				joueur.SetCampActuelId(nouveauCamp)
-				fmt.Printf("\n🔄 Joueur %d a respawn au Camp %d !\n", a.JoueurID, nouveauCamp)
+				affichage.AffichageS("app", fmt.Sprintf("\n🔄 Joueur %d a respawn au Camp %d !\n", a.JoueurID, nouveauCamp))
 			}
 		}
 	}
 }
-
