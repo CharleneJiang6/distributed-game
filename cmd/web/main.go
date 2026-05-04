@@ -159,9 +159,6 @@ func NewServer(joueurID, siteID int) *Server {
 	// Goroutine qui exécute séquentiellement les actions (avec demande SC)
 	go s.processActions()
 
-	// Goroutine qui traite les mises à jour d'état (sérialisé)
-	go s.processStateUpdates()
-
 	time.Sleep(10000 * time.Millisecond) // attendre que le contrôleur soit prêt
 	// Goroutine de génération automatique de soldats
 	go s.generateSoldiersAutomatically()
