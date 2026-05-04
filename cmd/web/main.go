@@ -159,6 +159,13 @@ func NewServer(joueurID, siteID int) *Server {
 	// Goroutine qui exécute séquentiellement les actions (avec demande SC)
 	go s.processActions()
 
+	// Goroutine qui traite les mises à jour d'état (sérialisé)
+	go s.processStateUpdates()
+
+	time.Sleep(10000 * time.Millisecond) // attendre que le contrôleur soit prêt
+	// Goroutine de génération automatique de soldats
+	go s.generateSoldiersAutomatically()
+
 	return s
 }
 
@@ -283,20 +290,17 @@ func (s *Server) processActions() {
 
 		// Exécution locale
 		var act action.Action
+		var err error
+		
 		switch req.Type {
 		case "EnvoyerSoldats":
-			act = &action.ActionEnvoyerSoldats{
-				JoueurID:          req.j_id,
-				CampSourceID:      req.Src,
-				CampDestinationID: req.Dst,
-				NombreSoldats:     req.Qty,
-			}
+			// Format pour TransformerMsgEnAction: "env,qty,site"
+			msg := fmt.Sprintf("env,%d,%d", int(req.Qty), req.Dst)
+			act, err = action.TransformerMsgEnAction(msg, s.moteur.GetEtat(), req.j_id)
 		case "DeplacerJoueur":
-			act = &action.ActionDeplacerJoueur{
-				JoueurID:          req.j_id,
-				CampSourceID:      req.Src,
-				CampDestinationID: req.Dst,
-			}
+			// Format pour TransformerMsgEnAction: "dep,site"
+			msg := fmt.Sprintf("dep,%d", req.Dst)
+			act, err = action.TransformerMsgEnAction(msg, s.moteur.GetEtat(), req.j_id)
 		case "GenererSoldats":
 			act = &action.ActionGenererSoldats{
 				JoueurID: req.j_id,
@@ -305,6 +309,12 @@ func (s *Server) processActions() {
 			}
 		default:
 			affichage.AffichageW("web", fmt.Sprintf("Type d'action inconnu: %s", req.Type))
+			s.ecrireControleur(controleur.FinSC)
+			continue
+		}
+		
+		if err != nil {
+			affichage.AffichageW("web", fmt.Sprintf("Création action échouée: %v", err))
 			s.ecrireControleur(controleur.FinSC)
 			continue
 		}
@@ -321,6 +331,53 @@ func (s *Server) processActions() {
 		s.ecrireControleur(controleur.Update + encoded)
 		s.ecrireControleur(controleur.FinSC)
 		affichage.AffichageI("web", "finSC envoyé")
+	}
+}
+
+// generateSoldiersAutomatically génère automatiquement des soldats toutes les 5 secondes
+// La quantité générée = nombre de camps possédés par l'équipe du joueur
+func (s *Server) generateSoldiersAutomatically() {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		e := s.moteur.GetEtat()
+
+		// Trouver le joueur actuel
+		joueur := e.GetJoueurById(s.joueurID)
+		if joueur == nil {
+			continue
+		}
+
+		// Compter les camps possédés par l'équipe du joueur
+		equipeID := joueur.GetEquipeId()
+		campsPossedes := 0
+		for _, camp := range e.GetCamps() {
+			proprioID := camp.GetProprietaireId()
+			if proprioID != -1 {
+				proprio := e.GetJoueurById(proprioID)
+				if proprio != nil && proprio.GetEquipeId() == equipeID {
+					campsPossedes++
+				}
+			}
+		}
+
+		// Générer des soldats pour le camp actuel du joueur
+		campActuel := joueur.GetCampActuelId()
+		if campActuel != -1 && campsPossedes > 0 {
+			req := ActionRequest{
+				Type: "GenererSoldats",
+				j_id: s.joueurID,
+				Camp: campActuel,
+				Qty:  float64(campsPossedes),
+			}
+			select {
+			case s.actionReqChan <- req:
+				affichage.AffichageI("web", fmt.Sprintf("génération auto: +%d soldats au camp %d", campsPossedes, campActuel))
+			default:
+				affichage.AffichageW("web", "canal actionReqChan plein, génération auto ignorée")
+			}
+		}
 	}
 }
 
