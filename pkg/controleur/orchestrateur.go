@@ -81,8 +81,7 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 		o.surSnapshot()
 
 	case strings.HasPrefix(msg, Update):
-		msgApp := strings.TrimPrefix(msg, Update)
-		o.surUpdateApp(msgApp)
+		o.surUpdateApp(msg)
 
 	default:
 		affichage.AffichageW("app→ctrl", fmt.Sprintf("[inconnu] %s", msg))
@@ -285,7 +284,7 @@ func (o *Orchestrateur) surUPDATE(m *Message, srcSite int) {
 
 	msgApp := m.TrouverValeur("msg")
 
-	o.envoyerApp(msgApp)
+	o.envoyerApp(msgApp) // contient déjà le préfixe protocolaire ":update"
 	affichage.AffichageI("ctrl→app", fmt.Sprintf("[UPDATE] site %d", srcSite))
 }
 
