@@ -14,7 +14,28 @@ Ce jeu de stratégie en temps réel (RTS) disputé en équipe (**2 contre 2**) a
 * **Le Contrôle du Territoire :** L'économie du jeu est basée sur la conquête. L'influence de chaque équipe doit être étendue par la capture de camps neutres ou ennemis. Plus le nombre de camps contrôlés est grand, plus la capacité de production passive de soldats est augmentée.
 * **La Condition de Victoire :** La partie ne peut être remportée par la simple élimination répétée des Héros ennemis, ces derniers étant automatiquement ressuscités après un délai de 10 secondes. La victoire n'est obtenue que lorsque la totalité des camps de l'équipe adverse a été capturée ainsi que des bases d'apparition, ce qui prive leurs Héros de tout point de réapparition. Une fois les adversaires sans base, leur élimination est définitive.
 
-### Caractéristiques principales
+### ⚔️ Mécaniques de Jeu et Combats
+
+Le système de jeu distingue deux types d'actions offensives : le transfert de bataillons (soldats) et le déplacement physique d'un Héros. La résolution des conflits est basée sur la comparaison des forces sur le site. **Il est à noter qu'un Héros possède une valeur de combat fixe de 1.5**, qu'il soit en position d'attaque ou de défense. Lorsqu'un camp est défendu par un Héros, cette valeur de 1.5 est additionnée au nombre de soldats présents pour déterminer la force de défense totale.
+
+#### 1. Attaque par un bataillon de Soldats
+* **Vers un camp allié (Renfort) :** Les soldats transférés sont simplement ajoutés à la garnison existante.
+* **Vers un camp ennemi ou neutre :** Les forces sont comparées.
+  * **Victoire de l'attaquant** *(Force Attaquant > Force Défenseur + 1)* : Le camp est capturé par l'attaquant. Le camp conquis est alors occupé par les soldats survivants (calculés par la différence : `Force Attaquant - Force Défenseur`). Si un Héros ennemi participait à la défense du camp, **celui-ci est tué lors de l'assaut**.
+  * **Défaite ou Match Nul** : L'assaut est repoussé et le bataillon attaquant est entièrement anéanti. En contrepartie, des pertes équivalentes à la force de l'attaque sont infligées à la garnison de défense. Si les dégâts subis par la défense sont supérieurs au nombre de simples soldats, le Héros en défense peut également être tué.
+
+#### 2. Attaque par le Héros (Déplacement)
+* **Vers un camp allié :** Un déplacement pacifique est effectué, la position du Héros est simplement mise à jour.
+* **Vers un camp ennemi ou neutre :** La force du Héros (1.5) est confrontée à la garnison adverse.
+  * **Victoire du Héros** *(Force du Héros > Force Défenseur)* : La base est capturée par le Héros (possible uniquement si le camp est vide ou très faiblement défendu). Les soldats ennemis éventuels sont éliminés. Le camp conquis ne possède alors aucune garnison (0 soldat).
+  * **Défaite du Héros** : L'assaut échoue et **le Héros attaquant est tué**. Avant de succomber, des pertes à hauteur de sa propre force de frappe (1.5) sont infligées à la garnison ennemie.
+
+#### 3. Mort et Réapparition (Respawn)
+* **Pénalité de mort :** Lorsqu'un Héros est tué (que ce soit lors d'une attaque ou d'une défense), il est temporairement retiré de la carte pour une durée de **10 secondes**.
+* **Respawn :** À l'issue de ce délai, le Héros est automatiquement ressuscité sur un autre camp contrôlé par son équipe.
+* **💀 Élimination définitive :** Si un Héros meurt et qu'**aucun camp de réapparition allié** n'est disponible pour son respawn (l'équipe ne contrôle plus aucun territoire), le joueur est définitivement éliminé de la partie.
+
+## Caractéristiques principales
 
 - **Contrôle distribué** : Algorithme de section critique pour synchroniser les 4 sites
 - **Actions en temps réel** : Envoi de soldats, déplacement de héros, génération automatique
@@ -70,27 +91,6 @@ Accédez à `http://localhost:PORT` pour voir le dashboard du joueur.
 - **EnvoyerSoldats** : Envoyer des soldats d'un camp à un camp voisin
 - **DeplacerJoueur** : Déplacer le héros vers un camp voisin
 - **GenererSoldats** : Généré automatiquement toutes les 5 secondes (nombre = camps possédés)
-
-## ⚔️ Mécaniques de Jeu et Combats
-
-Le système de jeu distingue deux types d'actions offensives : le transfert de bataillons (soldats) et le déplacement physique d'un Héros. La résolution des conflits est basée sur la comparaison des forces sur le site. **Il est à noter qu'un Héros possède une valeur de combat fixe de 1.5**, qu'il soit en position d'attaque ou de défense. Lorsqu'un camp est défendu par un Héros, cette valeur de 1.5 est additionnée au nombre de soldats présents pour déterminer la force de défense totale.
-
-### 1. Attaque par un bataillon de Soldats
-* **Vers un camp allié (Renfort) :** Les soldats transférés sont simplement ajoutés à la garnison existante.
-* **Vers un camp ennemi ou neutre :** Les forces sont comparées.
-  * **Victoire de l'attaquant** *(Force Attaquant > Force Défenseur + 1)* : Le camp est capturé par l'attaquant. Le camp conquis est alors occupé par les soldats survivants (calculés par la différence : `Force Attaquant - Force Défenseur`). Si un Héros ennemi participait à la défense du camp, **celui-ci est tué lors de l'assaut**.
-  * **Défaite ou Match Nul** : L'assaut est repoussé et le bataillon attaquant est entièrement anéanti. En contrepartie, des pertes équivalentes à la force de l'attaque sont infligées à la garnison de défense. Si les dégâts subis par la défense sont supérieurs au nombre de simples soldats, le Héros en défense peut également être tué.
-
-## 2. Attaque par le Héros (Déplacement)
-* **Vers un camp allié :** Un déplacement pacifique est effectué, la position du Héros est simplement mise à jour.
-* **Vers un camp ennemi ou neutre :** La force du Héros (1.5) est confrontée à la garnison adverse.
-  * **Victoire du Héros** *(Force du Héros > Force Défenseur)* : La base est capturée par le Héros (possible uniquement si le camp est vide ou très faiblement défendu). Les soldats ennemis éventuels sont éliminés. Le camp conquis ne possède alors aucune garnison (0 soldat).
-  * **Défaite du Héros** : L'assaut échoue et **le Héros attaquant est tué**. Avant de succomber, des pertes à hauteur de sa propre force de frappe (1.5) sont infligées à la garnison ennemie.
-
-## 3. Mort et Réapparition (Respawn)
-* **Pénalité de mort :** Lorsqu'un Héros est tué (que ce soit lors d'une attaque ou d'une défense), il est temporairement retiré de la carte pour une durée de **10 secondes**.
-* **Respawn :** À l'issue de ce délai, le Héros est automatiquement ressuscité sur un autre camp contrôlé par son équipe.
-* **💀 Élimination définitive :** Si un Héros meurt et qu'**aucun camp de réapparition allié** n'est disponible pour son respawn (l'équipe ne contrôle plus aucun territoire), le joueur est définitivement éliminé de la partie.
 
 ## Architecture de Synchronisation
 
