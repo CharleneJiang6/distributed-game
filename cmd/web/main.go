@@ -214,8 +214,8 @@ func (s *Server) pushState() {
 		Timestamp: int(time.Now().UnixMilli()),
 	}
 
-	s.wsMu.RLock()
-	defer s.wsMu.RUnlock()
+	s.wsMu.Lock()
+	defer s.wsMu.Unlock()
 	for conn := range s.wsClients {
 		if err := conn.WriteJSON(update); err != nil {
 			go s.wsUnregister(conn)
@@ -359,18 +359,19 @@ func (s *Server) generateSoldiersAutomatically() {
 			}
 		}
 
-		// Générer des soldats pour le camp actuel du joueur
-		campActuel := joueur.GetCampActuelId()
-		if campActuel != -1 && campsPossedes > 0 {
+		// Générer des soldats pour le camp de spawn du joueur
+		campApparition := joueur.GetBaseApparitionId()
+		affichage.AffichageI("DEBUG", fmt.Sprintf("Génération auto: joueur %d possède %d camps → +%d soldats au camp %d", s.joueurID, campsPossedes, campsPossedes, campApparition))
+		if campApparition != -1 && campsPossedes > 0 {
 			req := ActionRequest{
 				Type: "GenererSoldats",
 				j_id: s.joueurID,
-				Camp: campActuel,
+				Camp: campApparition,
 				Qty:  float64(campsPossedes),
 			}
 			select {
 			case s.actionReqChan <- req:
-				affichage.AffichageI("web", fmt.Sprintf("génération auto: +%d soldats au camp %d", campsPossedes, campActuel))
+				affichage.AffichageI("web", fmt.Sprintf("génération auto: +%d soldats au camp %d", campsPossedes, campApparition))
 			default:
 				affichage.AffichageW("web", "canal actionReqChan plein, génération auto ignorée")
 			}
