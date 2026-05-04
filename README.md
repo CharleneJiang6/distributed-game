@@ -85,7 +85,7 @@ go get github.com/gorilla/websocket
 
 ### Interface Web
 
-Accédez à `http://localhost:PORT` pour voir le dashboard du joueur.
+Accédez à `http://localhost:PORT` pour voir le dashboard du joueur. (Ports : 8001-8004)
 
 **Actions disponibles:**
 - **EnvoyerSoldats** : Envoyer des soldats d'un camp à un camp voisin
@@ -121,28 +121,9 @@ processActions (goroutine unique)
     └─ pushState → Tous les clients WebSocket
 ```
 
-## Notes d'Implémentation
 
-- **Séquentialité** : Les actions passent par un canal unique (`actionReqChan`) avant d'accéder à la SC
-- **Conversion d'IDs** : 0-based pour le contrôleur, 1-based pour le réseau
-- **Génération automatique** : S'exécute toutes les 5 secondes pour chaque joueur en parallèle
-- **Broadcast** : Les mises à jour sont propagées aux autres sites via TCP
 
-## Développement
-
-### Structure d'Action
-
-Pour ajouter une nouvelle action, implémenter l'interface `Action`:
-
-```go
-type Action interface {
-    EstValide(etat *etat.EtatJeu) bool
-    CreerMiseAJour() md.MiseAJour
-    Executer(etat *etat.EtatJeu)
-}
-```
-
-### Debugging
+## Debugging
 
 Les logs colorisés sont affichés avec le préfixe `[MODULE]` :
 - `+ ` : Information
@@ -155,11 +136,3 @@ Les logs colorisés sont affichés avec le préfixe `[MODULE]` :
 🚀 En développement - Système de réapparition des héros
 🚀 En développement - Fin de jeu 
 
-
-
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
