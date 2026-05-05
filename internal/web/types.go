@@ -1,4 +1,4 @@
-package main
+package web
 
 import (
 	"sync"
@@ -78,8 +78,8 @@ type MoteurJeu struct {
 	configReqChan chan ConfigRequest
 
 	// État du jeu
-	mu    sync.RWMutex
-	etat  interface{} // *etat.EtatJeu (type réel du package internal/jeu/etat)
+	mu   sync.RWMutex
+	etat interface{} // *etat.EtatJeu (type réel du package internal/jeu/etat)
 
 	// Contrôleur distribué
 	ctrlStdinWriter  interface{} // *os.File
