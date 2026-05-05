@@ -81,7 +81,8 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 		o.surSnapshot()
 
 	case strings.HasPrefix(msg, Update):
-		o.surUpdateApp(msg)
+		msgApp := strings.TrimPrefix(msg, Update)
+		o.surUpdateApp(msgApp)
 
 	default:
 		affichage.AffichageW("app→ctrl", fmt.Sprintf("[inconnu] %s", msg))
