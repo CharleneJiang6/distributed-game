@@ -111,7 +111,13 @@ func DecoderActionReseau(paquetReseau []byte) (Action, error) {
 			return nil, err
 		}
 		return &action, nil
-
+	case "VerifierRespawn":
+		var action ActionVerifierRespawn
+		err := json.Unmarshal(maj.Donnees, &action)
+		if err != nil {
+			return nil, err
+		}
+		return &action, nil
 	default:
 		return nil, fmt.Errorf("type d'action inconnu du réseau: %s", maj.Type)
 	}

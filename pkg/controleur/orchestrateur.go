@@ -300,15 +300,13 @@ func (o *Orchestrateur) surMARKER(m *Message, srcSite int) {
 // et envoie l'autorisation à l'application si c'est le cas.
 // Cette fonction factorise la logique commune à surREQ, surACK et surREL.
 func (o *Orchestrateur) verifierAutorisationSC() {
-	if o.fileAttente.PeutEntrerSC(o.siteID) {
-		hlg, site := o.fileAttente.ObtenirEstampille(o.siteID)
-		affichage.AffichageS("ctrl", fmt.Sprintf("[file] entrée SC autorisée : %s minimal", FormaterEstampille(hlg, site)))
-
-		o.envoyerApp(DebutSC)
-		affichage.AffichageI("ctrl→app", "[debutSC]")
-	}
+    if !o.enAttenteSC {
+        return
+    }
+    if o.fileAttente.PeutEntrerSC(o.siteID) {
+        o.envoyerApp(DebutSC)
+    }
 }
-
 // envoyerReseau envoie un message sur le réseau via stdout.
 // Le message est au format clé-valeur et sera acheminé par les tubes.
 func (o *Orchestrateur) envoyerReseau(msg string) {

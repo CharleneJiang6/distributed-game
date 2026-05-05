@@ -186,7 +186,7 @@
   .camp-name { font-size: 10px; opacity: 0.7; margin-bottom: 2px; }
   .camp-soldiers { font-size: 16px; font-weight: bold; }
   .camp-owner { font-size: 9px; opacity: 0.6; margin-top: 2px; }
-  .camp-hero { font-size: 9px; color: var(--accent-gold); margin-top: 2px; }
+  .camp-hero { font-size: 9px; color: var(--text); margin-top: 2px; }
 
   /* ── Sidebar ── */
   aside {
@@ -371,6 +371,40 @@
   .log-entry.ok .msg { color: var(--accent-green); }
   .log-entry.err .msg { color: var(--accent-red); }
   .log-entry.info .msg { color: var(--accent-blue); }
+
+  /* ── Death dialog ── */
+  dialog.death-dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 360px;
+    max-width: calc(100% - 32px);
+    padding: 18px 20px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    color: var(--text);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+    font-family: var(--font-ui);
+    text-align: center;
+    z-index: 9999;
+  }
+
+  dialog.death-dialog p { margin-bottom: 16px; font-weight: 600; }
+  dialog.death-dialog::backdrop { background: rgba(2,6,10,0.6); }
+  dialog.death-dialog .dlg-close {
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--accent-gold);
+    color: var(--accent-gold);
+    background: transparent;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    letter-spacing: 1px;
+  }
+  dialog.death-dialog .dlg-close:hover { background: var(--accent-gold); color: var(--bg); }
 
   /* ── Footer ── */
   footer {
@@ -652,7 +686,13 @@ function renderMap() {
     node.querySelector('.camp-soldiers').textContent = campData.nbSoldats ?? '?';
     node.querySelector('.camp-owner').textContent = ownerName(campData);
     const heroes = heroesInCamp(campCfg.id);
+    const meHere = heroes.includes(state.joueurs[JOUEUR_ID]?.pseudonyme);
     node.querySelector('.camp-hero').textContent = heroes.length ? '⚔ ' + heroes.join(', ') : '';
+    if (meHere){
+      node.querySelector('.camp-hero').textContent += ' (vous)';
+      node.querySelector('.camp-hero').style.fontWeight = 'bold';
+      node.querySelector('.camp-hero').style.color = 'var(--accent-gold)';
+    }
   }
 }
 
@@ -680,9 +720,6 @@ function onCampClick(campId) {
 
   if (!selectedSrc) {
     if (mode === 'soldats') {
-      if (!camp || camp.proprietaire !== JOUEUR_ID) {
-        log(`Camp ${campId} ne vous appartient pas`, 'err'); return;
-      }
       const meInCamp = Object.values(state.joueurs).find(
         j => j.id === JOUEUR_ID && j.campActuel === campId
       );
@@ -784,8 +821,30 @@ function renderPlayers() {
     row.className = 'player-row';
     row.innerHTML = `
       <span class="player-name ${teamCls}${deadCls}">${j.pseudonyme}${isMe}</span>
-      <span class="player-loc">${campName}</span>`;
+      <span class="player-loc">${campName}</span>
+      <dialog class="death-dialog" ${ (j.id === JOUEUR_ID && !j.vivant) ? '' : 'hidden'}>
+        <p>Votre héros a été éliminé !</p>
+        <button class="dlg-close">Fermer</button>
+      </dialog>
+      `;
     list.appendChild(row);
+
+    // Gérer l'ouverture/fermeture du dialogue de mort pour le joueur local
+    const dlg = row.querySelector('dialog');
+    if (dlg) {
+      const closeBtn = dlg.querySelector('.dlg-close');
+      if (closeBtn) closeBtn.addEventListener('click', () => { try { dlg.close(); } catch (e) {} });
+      if (j.id === JOUEUR_ID && !j.vivant) {
+        try {
+          if (typeof dlg.showModal === 'function') dlg.showModal();
+          else dlg.open = true;
+        } catch (e) {
+          dlg.setAttribute('open', '');
+        }
+      } else {
+        try { if (dlg.open) dlg.close(); } catch (e) { dlg.removeAttribute('open'); }
+      }
+    }
   }
 }
 

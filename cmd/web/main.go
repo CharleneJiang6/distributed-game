@@ -147,7 +147,7 @@ func NewServer(joueurID, siteID int) *Server {
 		ctrlStdinWriter:  stdinW,
 		ctrlStdoutReader: stdoutR,
 		debutSCChan:      make(chan struct{}),
-		actionReqChan:    make(chan ActionRequest, 10),
+		actionReqChan:    make(chan ActionRequest, 50),
 		wsClients:        make(map[*websocket.Conn]bool),
 		upgrader:         websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }},
 		peers:            make(map[int]net.Conn),
@@ -249,6 +249,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 // ─── Actions du client Web ────────────────────────────────────────────────────
 
 func (s *Server) handleActionFromClient(msg map[string]interface{}) {
+	affichage.AffichageE("web", fmt.Sprintf("Action reçue du client: %v", msg))
 	actType, _ := msg["type"].(string)
 
 	var req ActionRequest
@@ -658,7 +659,7 @@ func (s *Server) readPeerMessages(conn net.Conn, peerID int) {
 		}
 
 		// Les messages commençant par ",=" sont des messages de contrôle
-		if strings.HasPrefix(msg, ",=type=UPDATE") {
+		if strings.HasPrefix(msg, ",=") {
 			s.ecrireControleur(convertNetIDsToCtrl(msg))
 		}
 	}
