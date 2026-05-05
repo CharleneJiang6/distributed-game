@@ -421,60 +421,36 @@ func (s *Server) processControllerOutput() {
             s.broadcastToPeers(netMsg, -1)
 
         default:
-            affichage.AffichageW("web", fmt.Sprintf("sortie contrôleur inconnue: %s", line))
+			s.applyRemoteUpdate(line)
         }
     }
 }
 
-// applyRemoteUpdate parse un message applicatif et l’exécute localement
+// applyRemoteUpdate traite le payload applicatif renvoyé par le contrôleur.
 func (s *Server) applyRemoteUpdate(msg string) {
-	parts := strings.Fields(msg)
-	vals := make(map[string]string)
-	for _, p := range parts {
-		kv := strings.SplitN(p, "=", 2)
-		if len(kv) == 2 {
-			vals[kv[0]] = kv[1]
-		}
-	}
-
-	src, _ := strconv.Atoi(vals["src"])
-	dst, _ := strconv.Atoi(vals["dst"])
-	joueurID, _ := strconv.Atoi(vals["joueur"])
-
-	var act action.Action
-	switch vals["action"] {
-	case "envoyer_soldats":
-		qty, _ := strconv.Atoi(vals["qty"])
-		act = &action.ActionEnvoyerSoldats{
-			JoueurID:          joueurID,
-			CampSourceID:      src,
-			CampDestinationID: dst,
-			NombreSoldats:     float64(qty),
-		}
-	case "deplacer_joueur":
-		act = &action.ActionDeplacerJoueur{
-			JoueurID:          joueurID,
-			CampSourceID:      src,
-			CampDestinationID: dst,
-		}
-	case "generer_soldats":
-		camp, _ := strconv.Atoi(vals["camp"])
-		qty, _ := strconv.Atoi(vals["qty"])
-		act = &action.ActionGenererSoldats{
-			JoueurID: joueurID,
-			CampID:   camp,
-			Quantite: qty,
-		}
-	default:
-		affichage.AffichageW("web", fmt.Sprintf("update distant inconnu: %s", vals["action"]))
+	if strings.HasPrefix(msg, ",=") {
+		affichage.AffichageW("web", fmt.Sprintf("payload applicatif inattendu: %s", msg))
 		return
 	}
 
+	jsonData, err := url.QueryUnescape(msg)
+	if err != nil {
+		affichage.AffichageE("web", fmt.Sprintf("décodage URL échec: %v", err))
+		return
+	}
+
+	act, err := action.DecoderActionReseau([]byte(jsonData))
+	if err != nil {
+		affichage.AffichageE("web", fmt.Sprintf("décodage action échec: %v", err))
+		return
+	}
+
+	affichage.AffichageI("web", fmt.Sprintf("UPDATE appliqué depuis ctrl: %s", act))
 	if s.moteur.ExecuterAction(act) {
 		s.pushState()
-		affichage.AffichageS("web", fmt.Sprintf("update distant exécuté: %s", msg))
+		affichage.AffichageS("web", "action distante appliquée")
 	} else {
-		affichage.AffichageE("web", fmt.Sprintf("update distant invalide: %s", msg))
+		affichage.AffichageE("web", "action distante invalide")
 	}
 }
 
@@ -646,25 +622,7 @@ func (s *Server) readPeerMessages(conn net.Conn, peerID int) {
 
 		// Les messages commençant par ",=" sont des messages de contrôle
 		if strings.HasPrefix(msg, ",=type=UPDATE") {
-			m := controleur.ParserMessage(msg)
-			encoded := m.TrouverValeur("msg")
-			if encoded != "" {
-				// Décodage URL
-				jsonData, err := url.QueryUnescape(encoded)
-				if err != nil {
-					affichage.AffichageE("web", fmt.Sprintf("décodage URL échec: %v", err))
-				} else {
-					act, err := action.DecoderActionReseau([]byte(jsonData))
-					if err != nil {
-						affichage.AffichageE("web", fmt.Sprintf("décodage action échec: %v", err))
-					} else if s.moteur.ExecuterAction(act) {
-						s.pushState()
-						affichage.AffichageS("web", fmt.Sprintf("action distante appliquée (peer %d)", peerID))
-					} else {
-						affichage.AffichageE("web", "action distante invalide")
-					}
-				}
-			}
+			s.ecrireControleur(convertNetIDsToCtrl(msg))
 		}
 	}
 }
