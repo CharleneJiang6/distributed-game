@@ -307,6 +307,10 @@ func (s *Server) processActions() {
 				CampID:   req.Camp,
 				Quantite: int(req.Qty),
 			}
+		case "VerifierRespawn":
+			act = &action.ActionVerifierRespawn{
+				JoueurID: req.j_id,
+			}
 		default:
 			affichage.AffichageW("web", fmt.Sprintf("Type d'action inconnu: %s", req.Type))
 			s.ecrireControleur(controleur.FinSC)
