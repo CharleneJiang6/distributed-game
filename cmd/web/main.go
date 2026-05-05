@@ -163,6 +163,9 @@ func NewServer(joueurID, siteID int) *Server {
 	// Goroutine de génération automatique de soldats
 	go s.generateSoldiersAutomatically()
 
+	// Goroutine de respawn automatique
+	go s.respawnAutomatically()
+
 	return s
 }
 
@@ -378,6 +381,36 @@ func (s *Server) generateSoldiersAutomatically() {
 		}
 	}
 }
+
+// respawnAutomatically respawns automatically every 5 seconds
+// The quantity generated = number of camps owned by the player's team
+func (s *Server) respawnAutomatically() {
+	ticker := time.NewTicker(1 * time.Second)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		e := s.moteur.GetEtat()
+
+		// Trouver le joueur actuel
+		joueur := e.GetJoueurById(s.joueurID)
+		if joueur == nil || joueur.GetEstVivant() || joueur.GetEstElimine() {
+			continue
+		}
+		if (time.Now().Unix() > joueur.GetTimerRespawn()) {
+			req := ActionRequest{
+				Type: "VerifierRespawn",
+				j_id: s.joueurID,
+			}
+			select {
+			case s.actionReqChan <- req:
+				affichage.AffichageI("web", fmt.Sprintf("vérification respawn pour joueur %d", s.joueurID))
+			default:
+				affichage.AffichageW("web", "canal actionReqChan plein, vérification respawn ignorée")
+			}
+		}
+	}
+}
+
 
 // ecrireControleur écrit une ligne dans le stdin du contrôleur
 func (s *Server) ecrireControleur(msg string) {
