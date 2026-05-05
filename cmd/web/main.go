@@ -154,17 +154,17 @@ func NewServer(joueurID, siteID int) *Server {
 	}
 
 	// Goroutine qui lit la sortie du contrôleur et la dispatche
-	go s.processControllerOutput()
+	go s.traiterSortieController()
 
 	// Goroutine qui exécute séquentiellement les actions (avec demande SC)
-	go s.processActions()
+	go s.traiterActions()
 
 	time.Sleep(10000 * time.Millisecond) // attendre que le contrôleur soit prêt
 	// Goroutine de génération automatique de soldats
-	go s.generateSoldiersAutomatically()
+	go s.genererSoldatsAuto()
 
 	// Goroutine de respawn automatique
-	go s.respawnAutomatically()
+	go s.respawnAuto()
 
 	return s
 }
@@ -185,7 +185,7 @@ func (s *Server) wsUnregister(conn *websocket.Conn) {
 	s.wsMu.Unlock()
 }
 
-func (s *Server) pushState() {
+func (s *Server) pousserEtat() {
 	e := s.moteur.GetEtat()
 
 	campsJSON := make(map[int]map[string]interface{})
@@ -226,7 +226,7 @@ func (s *Server) pushState() {
 	}
 }
 
-func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
+func (s *Server) traiterWs(w http.ResponseWriter, r *http.Request) {
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		affichage.AffichageE("web", fmt.Sprintf("Erreur WS upgrade: %v", err))
@@ -235,20 +235,20 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	s.wsRegister(conn)
 	defer s.wsUnregister(conn)
 
-	s.pushState()
+	s.pousserEtat()
 
 	for {
 		var msg map[string]interface{}
 		if err := conn.ReadJSON(&msg); err != nil {
 			break
 		}
-		s.handleActionFromClient(msg)
+		s.traiterActionClient(msg)
 	}
 }
 
 // ─── Actions du client Web ────────────────────────────────────────────────────
 
-func (s *Server) handleActionFromClient(msg map[string]interface{}) {
+func (s *Server) traiterActionClient(msg map[string]interface{}) {
 	affichage.AffichageE("web", fmt.Sprintf("Action reçue du client: %v", msg))
 	actType, _ := msg["type"].(string)
 
@@ -279,7 +279,7 @@ func (s *Server) handleActionFromClient(msg map[string]interface{}) {
 
 // ─── Exécution séquentielle avec SC ──────────────────────────────────────────
 
-func (s *Server) processActions() {
+func (s *Server) traiterActions() {
 	for req := range s.actionReqChan {
 		// Demander la section critique
 		s.ecrireControleur(controleur.DemandeSC)
@@ -331,7 +331,7 @@ func (s *Server) processActions() {
 			continue
 		}
 		act.Executer(s.moteur.GetEtat())
-		s.pushState()
+		s.pousserEtat()
 		encoded := url.QueryEscape(string(donneesJSON))
 		s.ecrireControleur(controleur.Update + encoded)
 		s.ecrireControleur(controleur.FinSC)
@@ -341,7 +341,7 @@ func (s *Server) processActions() {
 
 // generateSoldiersAutomatically génère automatiquement des soldats toutes les 5 secondes
 // La quantité générée = nombre de camps possédés par l'équipe du joueur
-func (s *Server) generateSoldiersAutomatically() {
+func (s *Server) genererSoldatsAuto() {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 
@@ -387,9 +387,9 @@ func (s *Server) generateSoldiersAutomatically() {
 	}
 }
 
-// respawnAutomatically respawns automatically every 5 seconds
+// respawnAuto respawns automatically every 5 seconds
 // The quantity generated = number of camps owned by the player's team
-func (s *Server) respawnAutomatically() {
+func (s *Server) respawnAuto() {
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
 
@@ -438,7 +438,7 @@ func formatActionMessage(req ActionRequest) string {
 
 // ─── Lecture de la sortie du contrôleur ──────────────────────────────────────
 
-func (s *Server) processControllerOutput() {
+func (s *Server) traiterSortieController() {
     scanner := bufio.NewScanner(s.ctrlStdoutReader)
     for scanner.Scan() {
         line := scanner.Text()
@@ -459,13 +459,13 @@ func (s *Server) processControllerOutput() {
             s.broadcastToPeers(netMsg, -1)
 
         default:
-			s.applyRemoteUpdate(line)
+			s.appliquerMessageControle(line)
         }
     }
 }
 
 // applyRemoteUpdate traite le payload applicatif renvoyé par le contrôleur.
-func (s *Server) applyRemoteUpdate(msg string) {
+func (s *Server) appliquerMessageControle(msg string) {
 	if strings.HasPrefix(msg, ",=") {
 		affichage.AffichageW("web", fmt.Sprintf("payload applicatif inattendu: %s", msg))
 		return
@@ -485,7 +485,7 @@ func (s *Server) applyRemoteUpdate(msg string) {
 
 	affichage.AffichageI("web", fmt.Sprintf("UPDATE appliqué depuis ctrl: %s", act))
 	if s.moteur.ExecuterAction(act) {
-		s.pushState()
+		s.pousserEtat()
 		affichage.AffichageS("web", "action distante appliquée")
 	} else {
 		affichage.AffichageE("web", "action distante invalide")
@@ -719,7 +719,7 @@ func (s *Server) Demarrer(port int) {
 
 	http.HandleFunc("/", s.serveHTML)
 	http.HandleFunc("/api/config", s.handleConfig)
-	http.HandleFunc("/ws", s.handleWebSocket)
+	http.HandleFunc("/ws", s.traiterWs)
 
 	addr := fmt.Sprintf(":%d", port)
 	affichage.AffichageS("web", fmt.Sprintf("Serveur HTTP sur %s", addr))
