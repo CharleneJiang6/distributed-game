@@ -10,6 +10,7 @@ import (
 	"time"
 )
 
+
 func attendre() {
 	for i := 0; i < 10; i++ {
 		os.Stderr.WriteString(".")
