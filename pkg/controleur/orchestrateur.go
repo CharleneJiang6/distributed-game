@@ -39,7 +39,7 @@ func NouvelOrchestateur(siteID, nbSites int) *Orchestrateur {
 // Lit les messages depuis stdin et les traite en continu.
 func (o *Orchestrateur) Demarrer() {
 	affichage.AffichageS("ctrl", fmt.Sprintf("Contrôleur démarré (site %d, %d sites)", o.siteID, o.nbSites))
-
+	//Lecture du voisin ou de l'app
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
 		msgLu := scanner.Text()
@@ -187,10 +187,13 @@ func (o *Orchestrateur) traiterMessageReseau(m *Message) {
 	}
 
 	srcSite, _ := strconv.Atoi(srcSiteStr)
-
+	// On ignore les messages que l'on a sois même émis (ils ont fait le tour du réseau)
 	if srcSite == o.siteID {
 		return
 	}
+
+	//envoie du message au voisin
+	o.envoyerReseau(m.Brut)
 
 	typeMsg := m.TrouverValeur("type")
 
@@ -300,13 +303,14 @@ func (o *Orchestrateur) surMARKER(m *Message, srcSite int) {
 // et envoie l'autorisation à l'application si c'est le cas.
 // Cette fonction factorise la logique commune à surREQ, surACK et surREL.
 func (o *Orchestrateur) verifierAutorisationSC() {
-    if !o.enAttenteSC {
-        return
-    }
-    if o.fileAttente.PeutEntrerSC(o.siteID) {
-        o.envoyerApp(DebutSC)
-    }
+	if !o.enAttenteSC {
+		return
+	}
+	if o.fileAttente.PeutEntrerSC(o.siteID) {
+		o.envoyerApp(DebutSC)
+	}
 }
+
 // envoyerReseau envoie un message sur le réseau via stdout.
 // Le message est au format clé-valeur et sera acheminé par les tubes.
 func (o *Orchestrateur) envoyerReseau(msg string) {
