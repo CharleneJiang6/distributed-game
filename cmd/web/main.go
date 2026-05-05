@@ -107,13 +107,7 @@ type Server struct {
 	wsMu      sync.RWMutex
 	wsClients map[*websocket.Conn]bool
 	upgrader  websocket.Upgrader
-
-	// Peers TCP
-	peersMu sync.RWMutex
-	peers   map[int]net.Conn // peerID (1..4) -> connexion
 }
-
-var sitePorts = map[int]int{1: 9001, 2: 9002, 3: 9003, 4: 9004}
 
 func NewServer(joueurID, siteID int) *Server {
 	affichage.Init("web")
@@ -150,7 +144,6 @@ func NewServer(joueurID, siteID int) *Server {
 		actionReqChan:    make(chan ActionRequest, 50),
 		wsClients:        make(map[*websocket.Conn]bool),
 		upgrader:         websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }},
-		peers:            make(map[int]net.Conn),
 	}
 
 	// Goroutine qui lit la sortie du contrôleur et la dispatche
@@ -387,8 +380,7 @@ func (s *Server) genererSoldatsAuto() {
 	}
 }
 
-// respawnAuto respawns automatically every 5 seconds
-// The quantity generated = number of camps owned by the player's team
+// respawnAuto vérifie toutes les secondes si le joueur doit être respawn
 func (s *Server) respawnAuto() {
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
@@ -456,7 +448,7 @@ func (s *Server) traiterSortieController() {
 
         case strings.HasPrefix(line, controleur.SepChamps+controleur.SepCleVal):
             netMsg := convertCtrlIDsToNet(line)
-            s.broadcastToPeers(netMsg, -1)
+            // envoyer le message aux autres ctrls
 
         default:
 			s.appliquerMessageControle(line)
@@ -533,138 +525,6 @@ func replaceIDs(msg string, delta int) string {
 	return strings.Join(champs, ",=")
 }
 
-// ─── Réseau TCP (peers) ──────────────────────────────────────────────────────
-
-func (s *Server) broadcastToPeers(msg string, exceptID int) {
-	s.peersMu.RLock()
-	defer s.peersMu.RUnlock()
-	if len(s.peers) == 0 {
-		// Ce n'est pas une erreur bloquante, juste un avertissement
-		affichage.AffichageW("web", "Aucun peer connecté — message non propagé !")
-		return
-	}
-	for id, conn := range s.peers {
-		if id == exceptID {
-			continue
-		}
-		affichage.AffichageI("web", fmt.Sprintf("→ Envoi message peer %d", id))
-		if _, err := fmt.Fprintln(conn, msg); err != nil {
-			affichage.AffichageE("web", fmt.Sprintf("Erreur envoi peer %d: %v", id, err))
-		}
-	}
-}
-
-func (s *Server) connectToPeers() {
-	go s.listenPeers()
-	time.Sleep(500 * time.Millisecond)
-
-	for peerID, port := range sitePorts {
-		if peerID >= s.siteID {
-			continue
-		}
-		go s.dialPeer(peerID, fmt.Sprintf("localhost:%d", port))
-	}
-
-	go func() {
-		for {
-			time.Sleep(5 * time.Second)
-			s.peersMu.RLock()
-			ids := make([]int, 0, len(s.peers))
-			for id := range s.peers {
-				ids = append(ids, id)
-			}
-			s.peersMu.RUnlock()
-			affichage.AffichageI("web", fmt.Sprintf("Peers connectés: %v (site=%d)", ids, s.siteID))
-		}
-	}()
-}
-
-func (s *Server) dialPeer(peerID int, addr string) {
-	for {
-		conn, err := net.Dial("tcp", addr)
-		if err != nil {
-			affichage.AffichageW("web", fmt.Sprintf("Peer %d inaccessible, retry dans 2s: %v", peerID, err))
-			time.Sleep(2 * time.Second)
-			continue
-		}
-
-		fmt.Fprintf(conn, "HELLO siteID=%d\n", s.siteID)
-
-		s.peersMu.Lock()
-		s.peers[peerID] = conn
-		s.peersMu.Unlock()
-
-		affichage.AffichageS("web", fmt.Sprintf("Connecté au peer %d", peerID))
-
-		s.readPeerMessages(conn, peerID)
-
-		s.peersMu.Lock()
-		delete(s.peers, peerID)
-		s.peersMu.Unlock()
-
-		affichage.AffichageW("web", fmt.Sprintf("Peer %d déconnecté, retry dans 2s", peerID))
-		time.Sleep(2 * time.Second)
-	}
-}
-
-func (s *Server) listenPeers() {
-	port := sitePorts[s.siteID]
-	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
-	if err != nil {
-		affichage.AffichageE("web", fmt.Sprintf("Impossible d'écouter sur le port %d: %v", port, err))
-		return
-	}
-	defer ln.Close()
-	affichage.AffichageS("web", fmt.Sprintf("Écoute peers sur :%d", port))
-
-	for {
-		conn, err := ln.Accept()
-		if err != nil {
-			continue
-		}
-		go s.handleIncomingPeer(conn)
-	}
-}
-
-func (s *Server) handleIncomingPeer(conn net.Conn) {
-	scanner := bufio.NewScanner(conn)
-
-	var peerID int
-	if scanner.Scan() {
-		line := scanner.Text()
-		fmt.Sscanf(line, "HELLO siteID=%d", &peerID)
-	}
-
-	if peerID == 0 {
-		affichage.AffichageE("web", "Peer inconnu (handshake échoué), connexion fermée")
-		conn.Close()
-		return
-	}
-
-	s.peersMu.Lock()
-	s.peers[peerID] = conn
-	s.peersMu.Unlock()
-
-	affichage.AffichageS("web", fmt.Sprintf("Peer %d enregistré (entrant)", peerID))
-
-	s.readPeerMessages(conn, peerID)
-}
-
-func (s *Server) readPeerMessages(conn net.Conn, peerID int) {
-	scanner := bufio.NewScanner(conn)
-	for scanner.Scan() {
-		msg := scanner.Text()
-		if msg == "" {
-			continue
-		}
-
-		// Les messages commençant par ",=" sont des messages de contrôle
-		if strings.HasPrefix(msg, ",=") {
-			s.ecrireControleur(convertNetIDsToCtrl(msg))
-		}
-	}
-}
-
 // ─── HTTP handlers ────────────────────────────────────────────────────────────
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
@@ -714,8 +574,6 @@ func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) Demarrer(port int) {
 	affichage.AffichageI("web", fmt.Sprintf("Démarrage — site=%d joueur=%d port=%d", s.siteID, s.joueurID, port))
-
-	go s.connectToPeers()
 
 	http.HandleFunc("/", s.serveHTML)
 	http.HandleFunc("/api/config", s.handleConfig)
