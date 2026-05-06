@@ -12,7 +12,7 @@ import (
 
 // ─── Serveur HTTP/WebSocket (aucune logique métier) ──────────────────────────
 
-func NewServer(joueurID, port int, actionChan chan ActionRequest, updateChan chan StateUpdate, configReqChan chan ConfigRequest) *Server {
+func NewServer(joueurID, port int, actionChan chan ActionRequest, updateChan chan StateUpdate) *Server {
 	return &Server{
 		joueurID:   joueurID,
 		port:       port,
