@@ -59,12 +59,10 @@ func NewMoteurJeu(joueurID, siteID int, actionChan chan ActionRequest, updateCha
 		siteID:           siteID,
 		actionChan:       actionChan,
 		updateChan:       updateChan,
-		configReqChan:    configReqChan,
 		etat:             etatJeu,
 		ctrlStdinWriter:  stdinW,
 		ctrlStdoutReader: stdoutR,
 		debutSCChan:      make(chan struct{}),
-		partieTerminee:   false,
 	}
 
 	return m
@@ -99,15 +97,6 @@ func (m *MoteurJeu) Demarrer() {
 
 func (m *MoteurJeu) traiterActions() {
 	for req := range m.actionChan {
-		// Vérifier que la partie n'est pas finie
-		m.partieTermMu.RLock()
-		if m.partieTerminee {
-			m.partieTermMu.RUnlock()
-			affichage.AffichageW("moteur", "Action rejetée : la partie est terminée")
-			continue
-		}
-		m.partieTermMu.RUnlock()
-
 		affichage.AffichageI("moteur", fmt.Sprintf("Action reçue du client: %s", req.Type))
 
 		// Demander la section critique
@@ -120,14 +109,6 @@ func (m *MoteurJeu) traiterActions() {
 
 		// Exécuter l'action localement
 		m.executerActionLocale(req)
-
-		// Vérifier si c'est la fin de partie
-		if req.Type == "FinirPartie" {
-			m.partieTermMu.Lock()
-			m.partieTerminee = true
-			m.partieTermMu.Unlock()
-			affichage.AffichageS("moteur", "🏁 LA PARTIE EST TERMINÉE - Plus d'actions acceptées")
-		}
 
 		// Libérer la SC
 		m.ecrireControleur(controleur.FinSC)
@@ -157,12 +138,6 @@ func (m *MoteurJeu) executerActionLocale(req ActionRequest) {
 			JoueurID: req.J_id,
 			CampID:   req.Camp,
 			Quantite: int(req.Qty),
-		}
-
-	case "FinirPartie":
-		// Action de fin de partie - créer l'action correspondante
-		act = &action.ActionFinirPartie{
-			JoueurID: req.J_id,
 		}
 
 	default:
@@ -271,7 +246,7 @@ func (m *MoteurJeu) finirPartieAuto() {
 			for _, j2 := range etatJeu.GetJoueurs() {
 				if j.GetId() != j2.GetId() && j.GetEquipeId() == j2.GetEquipeId() {
 					if j.GetEstElimine() && j2.GetEstElimine() {
-						affichage.AffichageS("moteur", fmt.Sprintf("Fin de partie détectée: équipe %d perdante", j.GetEquipeId()))
+						affichage.AffichageS("moteur", fmt.Sprintf("Fin de partie détectée: équipe %d gagnante", j.GetEquipeId()))
 						return
 					}
 				}
@@ -375,16 +350,6 @@ func (m *MoteurJeu) pousserEtat() {
 // ─── Utilitaires ───────────────────────────────────────────────────────────────
 
 func (m *MoteurJeu) ecrireControleur(msg string) {
-	// Vérifier que la partie n'est pas terminée (sauf pour finSC qui termine l'action finale)
-	m.partieTermMu.RLock()
-	partieTerminee := m.partieTerminee
-	m.partieTermMu.RUnlock()
-
-	if partieTerminee && !strings.HasPrefix(msg, controleur.FinSC) && msg != controleur.FinSC {
-		affichage.AffichageW("moteur", "Message rejeté : la partie est terminée")
-		return
-	}
-
 	fmt.Fprintln(m.ctrlStdinWriter.(*os.File), msg)
 }
 
