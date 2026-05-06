@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	constante "sr05_projet/internal/constantes"
 	"sr05_projet/internal/jeu/action"
 	"sr05_projet/internal/jeu/etat"
 	"sr05_projet/internal/jeu/modeles"
@@ -27,8 +26,8 @@ type MoteurJeu struct {
 	mutex sync.Mutex // pour protéger l'accès à l'état du jeu
 
 	//Canaux de communication avec Serveur
-	inServChan  chan string
-	outServChan chan web.ActionRequest
+	InServChan  chan string
+	OutServChan chan web.ActionRequest
 
 	//Canal pour synchronisation de la section critique
 	debutSCChan chan struct{}
@@ -42,8 +41,8 @@ func (m *MoteurJeu) Initialiser(camps map[int]*modeles.Camp, joueurs map[int]*mo
 	if j := m.etatActuel.GetJoueurById(joueurID); j != nil {
 		m.equipeID = j.GetEquipeId()
 	}
-	m.inServChan = make(chan string)
-	m.outServChan = make(chan web.ActionRequest)
+	m.InServChan = make(chan string)
+	m.OutServChan = make(chan web.ActionRequest)
 	m.debutSCChan = make(chan struct{})
 }
 
@@ -113,7 +112,7 @@ func (m *MoteurJeu) EnvoiEtatServeur() {
 	}
 
 	updateBytes, _ := json.Marshal(update)
-	m.inServChan <- string(updateBytes)
+	m.InServChan <- string(updateBytes)
 }
 
 func (m *MoteurJeu) ecrireControleur(msg string) {
@@ -121,7 +120,7 @@ func (m *MoteurJeu) ecrireControleur(msg string) {
 }
 
 func (m *MoteurJeu) TraiterActionServeur() {
-	for req := range m.outServChan {
+	for req := range m.OutServChan {
 		// Demander la section critique
 		m.ecrireControleur(controleur.DemandeSC)
 		affichage.AffichageI("web", "attente debutSC...")
@@ -225,10 +224,10 @@ func (m *MoteurJeu) GenererSoldatsAutomatiquement() {
 				Qty:  float64(campsPossedes),
 			}
 			select {
-			case m.outServChan <- req:
+			case m.OutServChan <- req:
 				affichage.AffichageI("web", fmt.Sprintf("génération auto: +%d soldats au camp %d", campsPossedes, campApparition))
 			default:
-				affichage.AffichageW("web", "canal outServChan plein, génération auto ignorée")
+				affichage.AffichageW("web", "canal OutServChan plein, génération auto ignorée")
 			}
 		}
 	}
@@ -255,10 +254,10 @@ func (m *MoteurJeu) ReapparitionJoueur() {
 				J_id: m.joueurID,
 			}
 			select {
-			case m.outServChan <- req:
+			case m.OutServChan <- req:
 				affichage.AffichageI("web", fmt.Sprintf("vérification respawn pour joueur %d", m.joueurID))
 			default:
-				affichage.AffichageW("web", "canal outServChan plein, vérification respawn ignorée")
+				affichage.AffichageW("web", "canal OutServChan plein, vérification respawn ignorée")
 			}
 		}
 		m.mutex.Unlock()
@@ -337,9 +336,6 @@ func (m *MoteurJeu) AppliquerMessageControleur(msg string) {
 
 // Demarrer lance la boucle principale du jeu
 func (m *MoteurJeu) Demarrer(joueurID int) {
-	maCarte := constante.Camps
-	mesJoueurs := constante.Joueurs
-	m.Initialiser(maCarte, mesJoueurs, joueurID)
 	m.AfficherEtat()
 	go m.TraitementMessageControleur()
 	go m.TraiterActionServeur()
