@@ -42,7 +42,7 @@ func (s *Server) Demarrer() {
 // ─── HTTP Handlers ────────────────────────────────────────────────────────────
 
 func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request) {
-	tmpl, err := template.ParseFiles("cmd/web/client.html")
+	tmpl, err := template.ParseFiles("cmd/app/client.html")
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return

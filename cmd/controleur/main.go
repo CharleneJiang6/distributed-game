@@ -11,6 +11,6 @@ func main() {
 	flag.Parse()
 
 	orch := controleur.NouvelOrchestateur(*site-1, *nbSites)
-	// Demarrer() lit os.Stdin et écrit sur os.Stdout — parfait pour les pipes
+
 	orch.Demarrer()
 }
