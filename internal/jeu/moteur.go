@@ -2,7 +2,6 @@ package jeu
 
 import (
 	"bufio"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -26,7 +25,7 @@ type MoteurJeu struct {
 	mutex sync.Mutex // pour protéger l'accès à l'état du jeu
 
 	//Canaux de communication avec Serveur
-	InServChan  chan string
+	InServChan  chan web.StateUpdate
 	OutServChan chan web.ActionRequest
 
 	//Canal pour synchronisation de la section critique
@@ -41,8 +40,8 @@ func (m *MoteurJeu) Initialiser(camps map[int]*modeles.Camp, joueurs map[int]*mo
 	if j := m.etatActuel.GetJoueurById(joueurID); j != nil {
 		m.equipeID = j.GetEquipeId()
 	}
-	m.InServChan = make(chan string)
-	m.OutServChan = make(chan web.ActionRequest)
+	m.InServChan = make(chan web.StateUpdate)
+	m.OutServChan = make(chan web.ActionRequest, 50)
 	m.debutSCChan = make(chan struct{})
 }
 
@@ -111,8 +110,7 @@ func (m *MoteurJeu) EnvoiEtatServeur() {
 		Timestamp: int(time.Now().UnixMilli()),
 	}
 
-	updateBytes, _ := json.Marshal(update)
-	m.InServChan <- string(updateBytes)
+	m.InServChan <- update
 }
 
 func (m *MoteurJeu) ecrireControleur(msg string) {
@@ -335,7 +333,7 @@ func (m *MoteurJeu) AppliquerMessageControleur(msg string) {
 }
 
 // Demarrer lance la boucle principale du jeu
-func (m *MoteurJeu) Demarrer(joueurID int) {
+func (m *MoteurJeu) Demarrer() {
 	m.AfficherEtat()
 	go m.TraitementMessageControleur()
 	go m.TraiterActionServeur()
