@@ -87,6 +87,9 @@ func (m *MoteurJeu) Demarrer() {
 	// Goroutine de respawn automatique
 	go m.respawnAuto()
 
+	// Goroutine de fin de partie automatique
+	go m.finirPartieAuto()
+
 	affichage.AffichageS("moteur", "Moteur démarré et en attente d'actions")
 }
 
@@ -234,8 +237,25 @@ func (m *MoteurJeu) respawnAuto() {
 	}
 }
 
-// ─── Lecture de la sortie du contrôleur ────────────────────────────────────────
+func (m *MoteurJeu) finirPartieAuto() {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	etatJeu := m.etat.(*etat.EtatJeu)
+	for range ticker.C {
+		for _, j := range etatJeu.GetJoueurs() {
+			for _, j2 := range etatJeu.GetJoueurs() {
+				if j.GetId() != j2.GetId() && j.GetEquipeId() == j2.GetEquipeId() {
+					if j.GetEstElimine() && j2.GetEstElimine() {
+						affichage.AffichageS("moteur", fmt.Sprintf("Fin de partie détectée: équipe %d gagnante", j.GetEquipeId()))
+						return
+					}
+				}
+			}
+		}
+	}
+}
 
+// ─── Lecture de la sortie du contrôleur ────────────────────────────────────────
 func (m *MoteurJeu) traiterSortieController() {
 	scanner := bufio.NewScanner(m.ctrlStdoutReader.(*os.File))
 	for scanner.Scan() {

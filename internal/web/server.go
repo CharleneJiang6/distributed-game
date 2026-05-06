@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -15,13 +14,12 @@ import (
 
 func NewServer(joueurID, port int, actionChan chan ActionRequest, updateChan chan StateUpdate, configReqChan chan ConfigRequest) *Server {
 	return &Server{
-		joueurID:      joueurID,
-		port:          port,
-		wsClients:     make(map[*websocket.Conn]bool),
-		upgrader:      websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }},
-		actionChan:    actionChan,
-		updateChan:    updateChan,
-		configReqChan: configReqChan,
+		joueurID:   joueurID,
+		port:       port,
+		wsClients:  make(map[*websocket.Conn]bool),
+		upgrader:   websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }},
+		actionChan: actionChan,
+		updateChan: updateChan,
 	}
 }
 
@@ -32,7 +30,6 @@ func (s *Server) Demarrer() {
 	go s.broadcastUpdates()
 
 	http.HandleFunc("/", s.serveHTML)
-	http.HandleFunc("/api/config", s.handleConfig)
 	http.HandleFunc("/ws", s.handleWebSocket)
 
 	addr := fmt.Sprintf(":%d", s.port)
@@ -53,30 +50,6 @@ func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request) {
 	tmpl.Execute(w, ClientPageData{JoueurLocalID: s.joueurID})
 }
 
-func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
-	// Demander la config au moteur via le channel
-	respChan := make(chan ConfigResponse, 1)
-	s.configReqChan <- ConfigRequest{ResponseChan: respChan}
-
-	// Attendre la réponse avec timeout
-	select {
-	case config := <-respChan:
-		json.NewEncoder(w).Encode(config)
-	default:
-		// Si pas de réponse, retourner une config vide
-		affichage.AffichageW("web", "Timeout config du moteur, retour config vide")
-		json.NewEncoder(w).Encode(ConfigResponse{
-			Camps:         make(map[int]map[string]interface{}),
-			Joueurs:       make(map[int]map[string]interface{}),
-			JoueurLocalId: s.joueurID,
-			SiteID:        0,
-			Timestamp:     0,
-		})
-	}
-}
-
 // ─── WebSocket ────────────────────────────────────────────────────────────────
 
 func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +62,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	s.wsRegister(conn)
 	defer s.wsUnregister(conn)
 
-	affichage.AffichageI("web", fmt.Sprintf("Client WS connecté, en attente de messages..."))
+	affichage.AffichageI("web", "Client WS connecté, en attente de messages...")
 
 	for {
 		var msg map[string]interface{}

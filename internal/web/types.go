@@ -61,9 +61,6 @@ type Server struct {
 
 	// updateChan pour recevoir les mises à jour d'état du moteur
 	updateChan chan StateUpdate
-
-	// configReqChan pour demander la config du moteur
-	configReqChan chan ConfigRequest
 }
 
 // ─── MoteurJeu (Game logic + Controller) ───────────────────────────────────────
