@@ -59,7 +59,6 @@ func NewMoteurJeu(joueurID, siteID int, actionChan chan ActionRequest, updateCha
 		siteID:           siteID,
 		actionChan:       actionChan,
 		updateChan:       updateChan,
-		configReqChan:    configReqChan,
 		etat:             etatJeu,
 		ctrlStdinWriter:  stdinW,
 		ctrlStdoutReader: stdoutR,
@@ -79,9 +78,6 @@ func (m *MoteurJeu) Demarrer() {
 
 	// Goroutine qui traite les actions du client (avec SC)
 	go m.traiterActions()
-
-	// Goroutine qui traite les requêtes de config du serveur
-	go m.traiterRequetesConfig()
 
 	time.Sleep(1 * time.Second) // attendre que le contrôleur soit prêt
 
@@ -335,20 +331,6 @@ func (m *MoteurJeu) pousserEtat() {
 
 func (m *MoteurJeu) ecrireControleur(msg string) {
 	fmt.Fprintln(m.ctrlStdinWriter.(*os.File), msg)
-}
-
-// ─── Traitement des requêtes de config ────────────────────────────────────────
-
-func (m *MoteurJeu) traiterRequetesConfig() {
-	for req := range m.configReqChan {
-		config := m.construireConfig()
-		select {
-		case req.ResponseChan <- config:
-			affichage.AffichageI("moteur", "Config envoyée au serveur")
-		default:
-			affichage.AffichageW("moteur", "Impossible d'envoyer la config, client désconnecté")
-		}
-	}
 }
 
 func (m *MoteurJeu) construireConfig() ConfigResponse {

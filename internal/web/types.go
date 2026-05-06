@@ -73,9 +73,8 @@ type MoteurJeu struct {
 	siteID   int // 1..4
 
 	// Canaux de communication avec Server
-	actionChan    chan ActionRequest
-	updateChan    chan StateUpdate
-	configReqChan chan ConfigRequest
+	actionChan chan ActionRequest
+	updateChan chan StateUpdate
 
 	// État du jeu
 	mu   sync.RWMutex
