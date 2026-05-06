@@ -11,7 +11,7 @@ func main() {
 	var siteID int
 	var nomCtrl string
 
-	flag.IntVar(&siteID, "id", 0, "ID du site (0-3)")
+	flag.IntVar(&siteID, "site", 0, "ID du site (1-4)")
 	flag.StringVar(&nomCtrl, "nom", "C0", "Nom du contrôleur pour les logs")
 	flag.Parse()
 
