@@ -1,9 +1,11 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"net/http"
+	"time"
 
 	"sr05_projet/pkg/affichage"
 
@@ -12,14 +14,15 @@ import (
 
 // ─── Serveur HTTP/WebSocket (aucune logique métier) ──────────────────────────
 
-func NewServer(joueurID, port int, actionChan chan ActionRequest, updateChan chan StateUpdate) *Server {
+func NewServer(joueurID, port int, actionChan chan ActionRequest, updateChan chan StateUpdate, configReqChan chan ConfigRequest) *Server {
 	return &Server{
-		joueurID:   joueurID,
-		port:       port,
-		wsClients:  make(map[*websocket.Conn]bool),
-		upgrader:   websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }},
-		actionChan: actionChan,
-		updateChan: updateChan,
+		joueurID:      joueurID,
+		port:          port,
+		wsClients:     make(map[*websocket.Conn]bool),
+		upgrader:      websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }},
+		actionChan:    actionChan,
+		updateChan:    updateChan,
+		configReqChan: configReqChan,
 	}
 }
 
@@ -30,6 +33,7 @@ func (s *Server) Demarrer() {
 	go s.broadcastUpdates()
 
 	http.HandleFunc("/", s.serveHTML)
+	http.HandleFunc("/api/config", s.handleConfig)
 	http.HandleFunc("/ws", s.handleWebSocket)
 
 	addr := fmt.Sprintf(":%d", s.port)
@@ -48,6 +52,26 @@ func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tmpl.Execute(w, ClientPageData{JoueurLocalID: s.joueurID})
+}
+
+func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+
+	respChan := make(chan ConfigResponse, 1)
+
+	select {
+	case s.configReqChan <- ConfigRequest{ResponseChan: respChan}:
+	case <-time.After(5 * time.Second):
+		http.Error(w, `{"error":"timeout moteur"}`, 500)
+		return
+	}
+
+	select {
+	case config := <-respChan:
+		json.NewEncoder(w).Encode(config)
+	case <-time.After(5 * time.Second):
+		http.Error(w, `{"error":"timeout reponse"}`, 500)
+	}
 }
 
 // ─── WebSocket ────────────────────────────────────────────────────────────────

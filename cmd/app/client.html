@@ -854,7 +854,25 @@ function renderPlayers() {
 async function init() {
   try {
     const resp = await fetch('/api/config');
-    config = await resp.json();
+    log('Chargement de la configuration…', 'info');
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const rawConfig = await resp.json();
+
+    // Le backend peut renvoyer des maps (objet) ou des tableaux selon la version.
+    const campsArray = Array.isArray(rawConfig.camps)
+      ? rawConfig.camps
+      : Object.values(rawConfig.camps || {});
+    const joueursArray = Array.isArray(rawConfig.joueurs)
+      ? rawConfig.joueurs
+      : Object.values(rawConfig.joueurs || {});
+
+    config = {
+      ...rawConfig,
+      camps: campsArray,
+      joueurs: joueursArray,
+    };
 
     // Badge joueur
     const badge = document.getElementById('player-badge');
@@ -867,8 +885,19 @@ async function init() {
       `SITE ${config.siteID} | JOUEUR ${JOUEUR_ID}`;
 
     // Initialiser l'état depuis la config
-    for (const c of config.camps) { state.camps[c.id] = { ...c, proprietaire: c.proprietaire ?? -1 }; }
-    for (const j of config.joueurs) { state.joueurs[j.id] = { id: j.id, pseudonyme: j.pseudo, equipe: j.equipe, campActuel: j.campActuel, vivant: true, elimine: false }; }
+    for (const c of config.camps) {
+      state.camps[c.id] = { ...c, proprietaire: c.proprietaire ?? -1 };
+    }
+    for (const j of config.joueurs) {
+      state.joueurs[j.id] = {
+        id: j.id,
+        pseudonyme: j.pseudonyme ?? j.pseudo ?? `Joueur ${j.id}`,
+        equipe: j.equipe,
+        campActuel: j.campActuel,
+        vivant: j.vivant ?? true,
+        elimine: j.elimine ?? false,
+      };
+    }
 
     renderMap();
     renderPlayers();
