@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
-	"sr05_projet/internal"
 	"sync"
 	"time"
 
+	types "sr05_projet/internal/types"
 	"sr05_projet/pkg/affichage"
 
 	"github.com/gorilla/websocket"
@@ -27,18 +27,18 @@ type Server struct {
 
 	// Communication avec MoteurJeu
 	// actionChan pour envoyer les actions du client au moteur
-	actionChan chan internal.ActionRequest
+	actionChan chan types.ActionRequest
 
 	// updateChan pour recevoir les mises à jour d'état du moteur
-	updateChan chan internal.StateUpdate
+	updateChan chan types.StateUpdate
 
 	// configReqChan pour demander la config du moteur
-	configReqChan chan internal.ConfigRequest
+	configReqChan chan types.ConfigRequest
 }
 
 // ─── Serveur HTTP/WebSocket (aucune logique métier) ──────────────────────────
 
-func NewServer(joueurID, port int, actionChan chan internal.ActionRequest, updateChan chan internal.StateUpdate, configReqChan chan internal.ConfigRequest) *Server {
+func NewServer(joueurID, port int, actionChan chan types.ActionRequest, updateChan chan types.StateUpdate, configReqChan chan types.ConfigRequest) *Server {
 	return &Server{
 		joueurID:      joueurID,
 		port:          port,
@@ -69,22 +69,22 @@ func (s *Server) Demarrer() {
 
 // ─── HTTP Handlers ────────────────────────────────────────────────────────────
 
-func (s *Server) serveHTML(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request) {
 	tmpl, err := template.ParseFiles("cmd/app/client.html")
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	tmpl.Execute(w, internal.ClientPageData{JoueurLocalID: s.joueurID})
+	tmpl.Execute(w, types.ClientPageData{JoueurLocalID: s.joueurID})
 }
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
-	respChan := make(chan internal.ConfigResponse, 1)
+	respChan := make(chan types.ConfigResponse, 1)
 
 	select {
-	case s.configReqChan <- internal.ConfigRequest{ResponseChan: respChan}:
+	case s.configReqChan <- types.ConfigRequest{ResponseChan: respChan}:
 	case <-time.After(5 * time.Second):
 		http.Error(w, `{"error":"timeout moteur"}`, 500)
 		return
@@ -140,10 +140,10 @@ func (s *Server) wsUnregister(conn *websocket.Conn) {
 func (s *Server) handleClientAction(msg map[string]interface{}) {
 	actType, _ := msg["type"].(string)
 
-	var req internal.ActionRequest
+	var req types.ActionRequest
 	switch actType {
 	case "EnvoyerSoldats":
-		req = internal.ActionRequest{
+		req = types.ActionRequest{
 			Type: "EnvoyerSoldats",
 			J_id: s.joueurID,
 			Src:  int(msg["campSourceID"].(float64)),
@@ -151,7 +151,7 @@ func (s *Server) handleClientAction(msg map[string]interface{}) {
 			Qty:  float64(int(msg["nombreSoldats"].(float64))),
 		}
 	case "DeplacerJoueur":
-		req = internal.ActionRequest{
+		req = types.ActionRequest{
 			Type: "DeplacerJoueur",
 			J_id: s.joueurID,
 			Src:  int(msg["campSourceID"].(float64)),

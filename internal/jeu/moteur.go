@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"sr05_projet/internal"
 	"strings"
 	"time"
 
@@ -12,18 +11,23 @@ import (
 	"sr05_projet/internal/jeu/action"
 	"sr05_projet/internal/jeu/etat"
 	"sr05_projet/internal/jeu/modeles"
+	types "sr05_projet/internal/types"
 	"sr05_projet/pkg/affichage"
 	"sr05_projet/pkg/controleur"
 )
+
+// Message types are defined centrally in internal/types and reused here.
+
+// ─── MoteurJeu (Game logic + Controller) ───────────────────────────────────────
 
 type MoteurJeu struct {
 	joueurID int
 	siteID   int // 1..4
 
 	// Canaux de communication avec Server
-	actionChan    chan internal.ActionRequest
-	updateChan    chan internal.StateUpdate
-	configReqChan chan internal.ConfigRequest
+	actionChan    chan types.ActionRequest
+	updateChan    chan types.StateUpdate
+	configReqChan chan types.ConfigRequest
 
 	// État du jeu
 	etat interface{} // *etat.EtatJeu (type réel du package internal/jeu/etat)
@@ -31,7 +35,7 @@ type MoteurJeu struct {
 	debutSCChan chan struct{}
 }
 
-func NewMoteurJeu(joueurID, siteID int, actionChan chan internal.ActionRequest, updateChan chan internal.StateUpdate, configReqChan chan internal.ConfigRequest) *MoteurJeu {
+func NewMoteurJeu(joueurID, siteID int, actionChan chan types.ActionRequest, updateChan chan types.StateUpdate, configReqChan chan types.ConfigRequest) *MoteurJeu {
 	//affichage.Init("moteur")
 
 	// Créer l'état du jeu
@@ -60,6 +64,8 @@ func NewMoteurJeu(joueurID, siteID int, actionChan chan internal.ActionRequest, 
 	return m
 }
 
+// ─── Démarrage ────────────────────────────────────────────────────────────────
+
 func (m *MoteurJeu) Demarrer() {
 	//affichage.AffichageI("moteur", fmt.Sprintf("Démarrage du moteur"))
 
@@ -73,15 +79,15 @@ func (m *MoteurJeu) Demarrer() {
 	go m.traiterRequetesConfig()
 
 	time.Sleep(1 * time.Second) // attendre que le contrôleur soit prêt
-	//
-	//// Goroutine de génération automatique de soldats
-	//go m.genererSoldatsAuto()
-	//
-	//// Goroutine de respawn automatique
-	//go m.respawnAuto()
-	//
-	//// Goroutine de fin de partie automatique
-	//go m.finirPartieAuto()
+
+	// Goroutine de génération automatique de soldats
+	go m.genererSoldatsAuto()
+
+	// Goroutine de respawn automatique
+	go m.respawnAuto()
+
+	// Goroutine de fin de partie automatique
+	go m.finirPartieAuto()
 
 	affichage.AffichageS("moteur", "Moteur démarré et en attente d'actions")
 }
@@ -109,7 +115,7 @@ func (m *MoteurJeu) traiterActions() {
 	}
 }
 
-func (m *MoteurJeu) executerActionLocale(req internal.ActionRequest) {
+func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 	etatJeu := m.etat.(*etat.EtatJeu)
 
 	var act action.Action
@@ -195,7 +201,7 @@ func (m *MoteurJeu) genererSoldatsAuto() {
 
 		if campsPossedes > 0 {
 			campApparition := joueur.GetBaseApparitionId()
-			req := internal.ActionRequest{
+			req := types.ActionRequest{
 				Type: "GenererSoldats",
 				J_id: m.joueurID,
 				Camp: campApparition,
@@ -331,7 +337,7 @@ func (m *MoteurJeu) pousserEtat() {
 		}
 	}
 
-	update := internal.StateUpdate{
+	update := types.StateUpdate{
 		Camps:     campsJSON,
 		Joueurs:   joueursJSON,
 		Timestamp: int(time.Now().UnixMilli()),
@@ -351,7 +357,7 @@ func (m *MoteurJeu) ecrireControleur(msg string) {
 	fmt.Fprintln(os.Stdout, msg)
 }
 
-func (m *MoteurJeu) construireConfig() internal.ConfigResponse {
+func (m *MoteurJeu) construireConfig() types.ConfigResponse {
 	etatJeu := m.etat.(*etat.EtatJeu)
 
 	campsJSON := make(map[int]map[string]interface{})
@@ -377,7 +383,7 @@ func (m *MoteurJeu) construireConfig() internal.ConfigResponse {
 		}
 	}
 
-	return internal.ConfigResponse{
+	return types.ConfigResponse{
 		Camps:         campsJSON,
 		Joueurs:       joueursJSON,
 		JoueurLocalId: m.joueurID,
