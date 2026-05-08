@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"sr05_projet/internal"
 	"strings"
 	"time"
 
@@ -15,68 +16,23 @@ import (
 	"sr05_projet/pkg/controleur"
 )
 
-// ─── Messages ──────────────────────────────────────────────────────────────────
-
-// ActionRequest représente une action du client
-type ActionRequest struct {
-	Type string
-	Src  int
-	Dst  int
-	Qty  float64
-	Camp int
-	J_id int
-}
-
-// StateUpdate représente l'état du jeu à envoyer au client
-type StateUpdate struct {
-	Camps     map[int]map[string]interface{} `json:"camps"`
-	Joueurs   map[int]map[string]interface{} `json:"joueurs"`
-	Timestamp int                            `json:"timestamp"`
-}
-
-// ClientPageData pour le rendu du template HTML
-type ClientPageData struct {
-	JoueurLocalID int
-}
-
-// ConfigResponse pour /api/config
-type ConfigResponse struct {
-	Camps         map[int]map[string]interface{} `json:"camps"`
-	Joueurs       map[int]map[string]interface{} `json:"joueurs"`
-	JoueurLocalId int                            `json:"joueurLocalId"`
-	SiteID        int                            `json:"siteID"`
-	Timestamp     int                            `json:"timestamp"`
-}
-
-// ConfigRequest pour demander la config au moteur
-type ConfigRequest struct {
-	ResponseChan chan ConfigResponse
-}
-
-// ─── MoteurJeu (Game logic + Controller) ───────────────────────────────────────
-
 type MoteurJeu struct {
 	joueurID int
 	siteID   int // 1..4
 
 	// Canaux de communication avec Server
-	actionChan    chan ActionRequest
-	updateChan    chan StateUpdate
-	configReqChan chan ConfigRequest
+	actionChan    chan internal.ActionRequest
+	updateChan    chan internal.StateUpdate
+	configReqChan chan internal.ConfigRequest
 
 	// État du jeu
 	etat interface{} // *etat.EtatJeu (type réel du package internal/jeu/etat)
 
-	// Contrôleur distribué
-	ctrlStdinWriter  *os.File
-	ctrlStdoutReader *os.File
-	debutSCChan      chan struct{}
+	debutSCChan chan struct{}
 }
 
-// ─── Moteur de jeu (logique métier + contrôleur) ─────────────────────────────
-
-func NewMoteurJeu(joueurID, siteID int, actionChan chan ActionRequest, updateChan chan StateUpdate, configReqChan chan ConfigRequest) *MoteurJeu {
-	affichage.Init("moteur")
+func NewMoteurJeu(joueurID, siteID int, actionChan chan internal.ActionRequest, updateChan chan internal.StateUpdate, configReqChan chan internal.ConfigRequest) *MoteurJeu {
+	//affichage.Init("moteur")
 
 	// Créer l'état du jeu
 	campsCopie := make(map[int]*modeles.Camp)
@@ -91,28 +47,21 @@ func NewMoteurJeu(joueurID, siteID int, actionChan chan ActionRequest, updateCha
 	}
 	etatJeu := etat.NewEtatJeu(campsCopie, joueursCopie)
 
-	stdinW := os.Stdout
-	stdoutR := os.Stdin
-
 	m := &MoteurJeu{
-		joueurID:         joueurID,
-		siteID:           siteID,
-		actionChan:       actionChan,
-		updateChan:       updateChan,
-		configReqChan:    configReqChan,
-		etat:             etatJeu,
-		ctrlStdinWriter:  stdinW,
-		ctrlStdoutReader: stdoutR,
-		debutSCChan:      make(chan struct{}),
+		joueurID:      joueurID,
+		siteID:        siteID,
+		actionChan:    actionChan,
+		updateChan:    updateChan,
+		configReqChan: configReqChan,
+		etat:          etatJeu,
+		debutSCChan:   make(chan struct{}),
 	}
 
 	return m
 }
 
-// ─── Démarrage ────────────────────────────────────────────────────────────────
-
 func (m *MoteurJeu) Demarrer() {
-	affichage.AffichageI("moteur", fmt.Sprintf("Démarrage du moteur — joueur=%d site=%d", m.joueurID, m.siteID))
+	//affichage.AffichageI("moteur", fmt.Sprintf("Démarrage du moteur"))
 
 	// Goroutine qui lit la sortie du contrôleur
 	go m.traiterSortieController()
@@ -124,15 +73,15 @@ func (m *MoteurJeu) Demarrer() {
 	go m.traiterRequetesConfig()
 
 	time.Sleep(1 * time.Second) // attendre que le contrôleur soit prêt
-
-	// Goroutine de génération automatique de soldats
-	go m.genererSoldatsAuto()
-
-	// Goroutine de respawn automatique
-	go m.respawnAuto()
-
-	// Goroutine de fin de partie automatique
-	go m.finirPartieAuto()
+	//
+	//// Goroutine de génération automatique de soldats
+	//go m.genererSoldatsAuto()
+	//
+	//// Goroutine de respawn automatique
+	//go m.respawnAuto()
+	//
+	//// Goroutine de fin de partie automatique
+	//go m.finirPartieAuto()
 
 	affichage.AffichageS("moteur", "Moteur démarré et en attente d'actions")
 }
@@ -160,7 +109,7 @@ func (m *MoteurJeu) traiterActions() {
 	}
 }
 
-func (m *MoteurJeu) executerActionLocale(req ActionRequest) {
+func (m *MoteurJeu) executerActionLocale(req internal.ActionRequest) {
 	etatJeu := m.etat.(*etat.EtatJeu)
 
 	var act action.Action
@@ -246,7 +195,7 @@ func (m *MoteurJeu) genererSoldatsAuto() {
 
 		if campsPossedes > 0 {
 			campApparition := joueur.GetBaseApparitionId()
-			req := ActionRequest{
+			req := internal.ActionRequest{
 				Type: "GenererSoldats",
 				J_id: m.joueurID,
 				Camp: campApparition,
@@ -301,14 +250,14 @@ func (m *MoteurJeu) finirPartieAuto() {
 
 // ─── Lecture de la sortie du contrôleur ────────────────────────────────────────
 func (m *MoteurJeu) traiterSortieController() {
-	scanner := bufio.NewScanner(m.ctrlStdoutReader)
+	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if line == "" {
 			continue
 		}
 
-		affichage.AffichageI("moteur", fmt.Sprintf("Ligne du contrôleur: %s", line))
+		//affichage.AffichageI("moteur", fmt.Sprintf("Ligne du contrôleur: %s", line))
 
 		switch {
 		case line == controleur.DebutSC:
@@ -318,17 +267,18 @@ func (m *MoteurJeu) traiterSortieController() {
 				affichage.AffichageW("moteur", "debutSC reçu mais personne en attente")
 			}
 
-		case strings.HasPrefix(line, controleur.SepChamps+controleur.SepCleVal): // message de contrôle
-			affichage.AffichageI("moteur", fmt.Sprintf("Message contrôle reçu: %s", line))
+		//case strings.HasPrefix(line, controleur.SepChamps+controleur.SepCleVal): // message de contrôle
+		//	affichage.AffichageI("moteur", fmt.Sprintf("Message contrôle reçu: %s", line))
 
 		default:
 			trimmed := strings.TrimSpace(line)
 			if strings.HasPrefix(trimmed, "{") { // type JSON detecté
 				// Payload applicatif (action distante)
 				m.appliquerMessageControle(trimmed)
-			} else {
-				affichage.AffichageW("moteur", fmt.Sprintf("Ligne ignorée (ni contrôle ni JSON): %s", line))
 			}
+			//else {
+			//	affichage.AffichageW("moteur", fmt.Sprintf("Ligne ignorée (ni contrôle ni JSON): %s", line))
+			//}
 		}
 	}
 }
@@ -336,7 +286,7 @@ func (m *MoteurJeu) traiterSortieController() {
 func (m *MoteurJeu) appliquerMessageControle(msg string) {
 	etatJeu := m.etat.(*etat.EtatJeu)
 
-	affichage.AffichageI("moteur", fmt.Sprintf("Payload distante reçu: %s", msg))
+	//affichage.AffichageI("moteur", fmt.Sprintf("Payload distante reçu: %s", msg))
 
 	act, err := action.DecoderActionReseau([]byte(msg))
 	if err != nil {
@@ -381,7 +331,7 @@ func (m *MoteurJeu) pousserEtat() {
 		}
 	}
 
-	update := StateUpdate{
+	update := internal.StateUpdate{
 		Camps:     campsJSON,
 		Joueurs:   joueursJSON,
 		Timestamp: int(time.Now().UnixMilli()),
@@ -398,10 +348,10 @@ func (m *MoteurJeu) pousserEtat() {
 // ─── Utilitaires ───────────────────────────────────────────────────────────────
 
 func (m *MoteurJeu) ecrireControleur(msg string) {
-	fmt.Fprintln(m.ctrlStdinWriter, msg)
+	fmt.Fprintln(os.Stdout, msg)
 }
 
-func (m *MoteurJeu) construireConfig() ConfigResponse {
+func (m *MoteurJeu) construireConfig() internal.ConfigResponse {
 	etatJeu := m.etat.(*etat.EtatJeu)
 
 	campsJSON := make(map[int]map[string]interface{})
@@ -427,7 +377,7 @@ func (m *MoteurJeu) construireConfig() ConfigResponse {
 		}
 	}
 
-	return ConfigResponse{
+	return internal.ConfigResponse{
 		Camps:         campsJSON,
 		Joueurs:       joueursJSON,
 		JoueurLocalId: m.joueurID,

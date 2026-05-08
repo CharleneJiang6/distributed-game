@@ -38,7 +38,7 @@ func NouvelOrchestateur(siteID, nbSites int) *Orchestrateur {
 // Demarrer lance la boucle principale du contrôleur.
 // Lit les messages depuis stdin et les traite en continu.
 func (o *Orchestrateur) Demarrer() {
-	affichage.AffichageS("ctrl", fmt.Sprintf("Contrôleur démarré (site %d, %d sites)", o.siteID, o.nbSites))
+	affichage.AffichageS("ctrl", fmt.Sprintf("Contrôleur démarré"))
 	//Lecture du voisin ou de l'app
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
@@ -85,7 +85,7 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 		o.surUpdateApp(msgApp)
 
 	default:
-		affichage.AffichageI("app→ctrl", fmt.Sprintf("Filtre message vers controleur: %s", msg))
+		//affichage.AffichageI("app→ctrl", fmt.Sprintf("Filtre message vers controleur: %s", msg))
 	}
 }
 
@@ -93,7 +93,7 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 // Enregistre la demande localement, diffuse une requête au réseau,
 // et lance une goroutine qui attendra l'autorisation d'entrée.
 func (o *Orchestrateur) surDemandeSC() {
-	affichage.AffichageI("app→ctrl", "[demandeSC]")
+	affichage.AffichageI("ctrl", "réception [demandeSC] de l'app")
 
 	estampille := o.fileAttente.DemanderSC(o.siteID)
 
@@ -106,7 +106,7 @@ func (o *Orchestrateur) surDemandeSC() {
 	o.envoyerReseau(msgReq)
 
 	hlg, site := o.fileAttente.ObtenirEstampille(o.siteID)
-	affichage.AffichageI("ctrl→net", fmt.Sprintf("[REQ] %s", FormaterEstampille(hlg, site)))
+	affichage.AffichageI("ctrl", fmt.Sprintf("diffusion [REQ] %s", FormaterEstampille(hlg, site)))
 
 	go o.attendreAutorisationSC()
 }
@@ -124,7 +124,7 @@ func (o *Orchestrateur) attendreAutorisationSC() {
 			affichage.AffichageS("ctrl", fmt.Sprintf("[file] entrée SC autorisée : %s minimal", FormaterEstampille(hlg, site)))
 
 			o.envoyerApp(DebutSC)
-			affichage.AffichageI("ctrl→app", "[debutSC]")
+			affichage.AffichageI("ctrl", "envoi [debutSC] à l'app")
 
 			o.enAttenteSC = false
 			break
@@ -136,7 +136,7 @@ func (o *Orchestrateur) attendreAutorisationSC() {
 // surFinSC traite la fin de section critique de l'application.
 // Enregistre la libération localement et diffuse un message au réseau.
 func (o *Orchestrateur) surFinSC() {
-	affichage.AffichageI("app→ctrl", "[finSC]")
+	affichage.AffichageI("ctrl", "réception [finSC] de l'app")
 
 	estampille := o.fileAttente.LibererSC(o.siteID)
 
@@ -147,7 +147,7 @@ func (o *Orchestrateur) surFinSC() {
 	)
 
 	o.envoyerReseau(msgRel)
-	affichage.AffichageI("ctrl→net", fmt.Sprintf("[REL] %s", FormaterEstampille(estampille, o.siteID)))
+	affichage.AffichageI("ctrl", fmt.Sprintf("diffusion [REL] %s", FormaterEstampille(estampille, o.siteID)))
 }
 
 // surUpdateApp traite une mise à jour de l'application.
@@ -156,7 +156,7 @@ func (o *Orchestrateur) surFinSC() {
 // Paramètre:
 //   - msgApp: message applicatif (format libre, typiquement sérialisé)
 func (o *Orchestrateur) surUpdateApp(msgApp string) {
-	affichage.AffichageI("app→ctrl", "[UPDATE]")
+	affichage.AffichageI("ctrl", "réception [UPDATE] de l'application")
 
 	estampille := o.fileAttente.ObtenirHorloge()
 
@@ -168,7 +168,7 @@ func (o *Orchestrateur) surUpdateApp(msgApp string) {
 	)
 
 	o.envoyerReseau(msgUpdate)
-	affichage.AffichageI("ctrl→net", "[UPDATE]")
+	affichage.AffichageI("ctrl", "diffusion [UPDATE]")
 }
 
 // surSnapshot traite une demande de snapshot de l'application.
@@ -222,7 +222,7 @@ func (o *Orchestrateur) surREQ(m *Message, srcSite int) {
 	estampilleStr := m.TrouverValeur("hlg")
 	estampille, _ := strconv.Atoi(estampilleStr)
 
-	affichage.AffichageI("net→ctrl", fmt.Sprintf("[REQ] site %d : %s", srcSite, FormaterEstampille(estampille, srcSite)))
+	affichage.AffichageI("ctrl", fmt.Sprintf("réception [REQ] du réseau %s", FormaterEstampille(estampille, srcSite)))
 
 	o.fileAttente.RecevoirRequete(estampille, srcSite)
 
@@ -235,7 +235,7 @@ func (o *Orchestrateur) surREQ(m *Message, srcSite int) {
 	)
 
 	o.envoyerReseau(msgAck)
-	affichage.AffichageI("ctrl→net", fmt.Sprintf("[ACK] → site %d", srcSite))
+	affichage.AffichageI("ctrl", fmt.Sprintf("envoi [ACK] vers site %d", srcSite))
 
 	if !o.enAttenteSC {
 		o.verifierAutorisationSC()
@@ -256,7 +256,7 @@ func (o *Orchestrateur) surACK(m *Message, srcSite int) {
 		}
 	}
 
-	affichage.AffichageI("net→ctrl", fmt.Sprintf("[ACK] par le site %d", srcSite))
+	affichage.AffichageI("ctrl", fmt.Sprintf("réception [ACK] du site %d", srcSite))
 
 	o.fileAttente.RecevoirAccuse(estampille, srcSite)
 
@@ -272,7 +272,7 @@ func (o *Orchestrateur) surREL(m *Message, srcSite int) {
 	estampilleStr := m.TrouverValeur("hlg")
 	estampille, _ := strconv.Atoi(estampilleStr)
 
-	affichage.AffichageI("net→ctrl", fmt.Sprintf("[REL] site %d : %s", srcSite, FormaterEstampille(estampille, srcSite)))
+	affichage.AffichageI("ctrl", fmt.Sprintf("réception [REL] %s", FormaterEstampille(estampille, srcSite)))
 
 	o.fileAttente.RecevoirLiberation(estampille, srcSite)
 
@@ -284,12 +284,12 @@ func (o *Orchestrateur) surREL(m *Message, srcSite int) {
 // surUPDATE traite la réception d'une mise à jour de l'état répliqué.
 // Extrait le message applicatif et le transmet à l'application locale.
 func (o *Orchestrateur) surUPDATE(m *Message, srcSite int) {
-	affichage.AffichageI("net→ctrl", fmt.Sprintf("[UPDATE] site %d", srcSite))
+	affichage.AffichageI("ctrl", fmt.Sprintf("réception [UPDATE] du site %d", srcSite))
 
 	msgApp := m.TrouverValeur("msg")
 
 	o.envoyerApp(msgApp) // ne contient pas le préfixe ":update"
-	affichage.AffichageI("ctrl→app", fmt.Sprintf("[UPDATE] site %d", srcSite))
+	affichage.AffichageI("ctrl", fmt.Sprintf("envoi [UPDATE] du site %d vers l'app", srcSite))
 	//affichage.AffichageI("ctrl→app", fmt.Sprintf("[UPDATE] site %d payload COUCOU=%s", srcSite, msgApp)) // TODO: remove debug
 }
 

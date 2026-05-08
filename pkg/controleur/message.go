@@ -75,5 +75,5 @@ func FormaterMessage(clesValeurs ...string) string {
 
 // FormaterEstampille convertit une estampille en string "(horloge, siteID)"
 func FormaterEstampille(horloge, siteID int) string {
-	return "(" + strconv.Itoa(horloge) + ", " + strconv.Itoa(siteID) + ")"
+	return "(hlg=" + strconv.Itoa(horloge) + ", site=" + strconv.Itoa(siteID) + ")"
 }

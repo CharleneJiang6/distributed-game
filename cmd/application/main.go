@@ -2,23 +2,26 @@ package main
 
 import (
 	"flag"
+	"sr05_projet/internal"
+	"sr05_projet/internal/jeu"
 	"sr05_projet/internal/web"
 	"sr05_projet/pkg/affichage"
+	"strconv"
 )
 
 func main() {
-	affichage.Init("application")
 
 	port := flag.Int("port", 8080, "Port HTTP")
 	numero := flag.Int("n", 1, "ID du joueur / numéro site (1-4)")
 	flag.Parse()
+	affichage.Init("site=" + strconv.Itoa(int(*numero)-1))
 
 	// Les 3 canaux qui relient Server ↔ MoteurJeu
-	actionChan := make(chan web.ActionRequest, 50)
-	updateChan := make(chan web.StateUpdate, 50)
-	configReqChan := make(chan web.ConfigRequest, 16)
+	actionChan := make(chan internal.ActionRequest, 50)
+	updateChan := make(chan internal.StateUpdate, 50)
+	configReqChan := make(chan internal.ConfigRequest, 16)
 
-	moteur := web.NewMoteurJeu(*numero, *numero, actionChan, updateChan, configReqChan)
+	moteur := jeu.NewMoteurJeu(*numero, *numero, actionChan, updateChan, configReqChan)
 	serveur := web.NewServer(*numero, *port, actionChan, updateChan, configReqChan)
 
 	go moteur.Demarrer()

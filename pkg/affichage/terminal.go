@@ -28,24 +28,24 @@ func Init(name string) {
 
 // AffichageW affichage warning (orange)
 func AffichageW(origine string, message string) {
-	stderr.Printf("%s * [%s %d] %-10.10s : %s%s\n",
-		Orange, appName, pid, origine, message, Raz)
+	stderr.Printf("%s * [%d | %s] %-10.10s : %s%s\n",
+		Orange, pid, appName, origine, message, Raz)
 }
 
 // AffichageE affichage erreur (rouge)
 func AffichageE(origine string, message string) {
-	stderr.Printf("%s ! [%s %d] %-10.10s : %s%s\n",
-		Rouge, appName, pid, origine, message, Raz)
+	stderr.Printf("%s ! [%d | %s] %-10.10s : %s%s\n",
+		Rouge, pid, appName, origine, message, Raz)
 }
 
 // AffichageS affichage succès (vert)
 func AffichageS(origine string, message string) {
-	stderr.Printf("%s ✓ [%s %d] %-10.10s : %s%s\n",
-		Vert, appName, pid, origine, message, Raz)
+	stderr.Printf("%s ✓ [%d | %s] %-10.10s : %s%s\n",
+		Vert, pid, appName, origine, message, Raz)
 }
 
 // AffichageI affichage info (cyan)
 func AffichageI(origine string, message string, args ...interface{}) {
-	stderr.Printf("%s + [%s %d] %-10.10s : %s%s\n",
-		Cyan, appName, pid, origine, message, Raz)
+	stderr.Printf("%s + [%d | %s] %-10.10s : %s%s\n",
+		Cyan, pid, appName, origine, message, Raz)
 }
