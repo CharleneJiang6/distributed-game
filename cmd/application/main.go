@@ -14,9 +14,9 @@ func main() {
 	flag.Parse()
 
 	// Les 3 canaux qui relient Server ↔ MoteurJeu
-	actionChan := make(chan web.ActionRequest, 16)
-	updateChan := make(chan web.StateUpdate, 16)
-	configReqChan := make(chan web.ConfigRequest, 4)
+	actionChan := make(chan web.ActionRequest, 50)
+	updateChan := make(chan web.StateUpdate, 50)
+	configReqChan := make(chan web.ConfigRequest, 16)
 
 	moteur := web.NewMoteurJeu(*numero, *numero, actionChan, updateChan, configReqChan)
 	serveur := web.NewServer(*numero, *port, actionChan, updateChan, configReqChan)

@@ -85,7 +85,7 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 		o.surUpdateApp(msgApp)
 
 	default:
-		affichage.AffichageW("app→ctrl", fmt.Sprintf("[inconnu] %s", msg))
+		affichage.AffichageI("app→ctrl", fmt.Sprintf("Filtre message vers controleur: %s", msg))
 	}
 }
 
