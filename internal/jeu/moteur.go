@@ -11,47 +11,12 @@ import (
 	"sr05_projet/internal/jeu/action"
 	"sr05_projet/internal/jeu/etat"
 	"sr05_projet/internal/jeu/modeles"
+	types "sr05_projet/internal/types"
 	"sr05_projet/pkg/affichage"
 	"sr05_projet/pkg/controleur"
 )
 
-// ─── Messages ──────────────────────────────────────────────────────────────────
-
-// ActionRequest représente une action du client
-type ActionRequest struct {
-	Type string
-	Src  int
-	Dst  int
-	Qty  float64
-	Camp int
-	J_id int
-}
-
-// StateUpdate représente l'état du jeu à envoyer au client
-type StateUpdate struct {
-	Camps     map[int]map[string]interface{} `json:"camps"`
-	Joueurs   map[int]map[string]interface{} `json:"joueurs"`
-	Timestamp int                            `json:"timestamp"`
-}
-
-// ClientPageData pour le rendu du template HTML
-type ClientPageData struct {
-	JoueurLocalID int
-}
-
-// ConfigResponse pour /api/config
-type ConfigResponse struct {
-	Camps         map[int]map[string]interface{} `json:"camps"`
-	Joueurs       map[int]map[string]interface{} `json:"joueurs"`
-	JoueurLocalId int                            `json:"joueurLocalId"`
-	SiteID        int                            `json:"siteID"`
-	Timestamp     int                            `json:"timestamp"`
-}
-
-// ConfigRequest pour demander la config au moteur
-type ConfigRequest struct {
-	ResponseChan chan ConfigResponse
-}
+// Message types are defined centrally in internal/types and reused here.
 
 // ─── MoteurJeu (Game logic + Controller) ───────────────────────────────────────
 
@@ -60,9 +25,9 @@ type MoteurJeu struct {
 	siteID   int // 1..4
 
 	// Canaux de communication avec Server
-	actionChan    chan ActionRequest
-	updateChan    chan StateUpdate
-	configReqChan chan ConfigRequest
+	actionChan    chan types.ActionRequest
+	updateChan    chan types.StateUpdate
+	configReqChan chan types.ConfigRequest
 
 	// État du jeu
 	etat interface{} // *etat.EtatJeu (type réel du package internal/jeu/etat)
@@ -75,7 +40,7 @@ type MoteurJeu struct {
 
 // ─── Moteur de jeu (logique métier + contrôleur) ─────────────────────────────
 
-func NewMoteurJeu(joueurID, siteID int, actionChan chan ActionRequest, updateChan chan StateUpdate, configReqChan chan ConfigRequest) *MoteurJeu {
+func NewMoteurJeu(joueurID, siteID int, actionChan chan types.ActionRequest, updateChan chan types.StateUpdate, configReqChan chan types.ConfigRequest) *MoteurJeu {
 	affichage.Init("moteur")
 
 	// Créer l'état du jeu
@@ -160,7 +125,7 @@ func (m *MoteurJeu) traiterActions() {
 	}
 }
 
-func (m *MoteurJeu) executerActionLocale(req ActionRequest) {
+func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 	etatJeu := m.etat.(*etat.EtatJeu)
 
 	var act action.Action
@@ -246,7 +211,7 @@ func (m *MoteurJeu) genererSoldatsAuto() {
 
 		if campsPossedes > 0 {
 			campApparition := joueur.GetBaseApparitionId()
-			req := ActionRequest{
+			req := types.ActionRequest{
 				Type: "GenererSoldats",
 				J_id: m.joueurID,
 				Camp: campApparition,
@@ -381,7 +346,7 @@ func (m *MoteurJeu) pousserEtat() {
 		}
 	}
 
-	update := StateUpdate{
+	update := types.StateUpdate{
 		Camps:     campsJSON,
 		Joueurs:   joueursJSON,
 		Timestamp: int(time.Now().UnixMilli()),
@@ -401,7 +366,7 @@ func (m *MoteurJeu) ecrireControleur(msg string) {
 	fmt.Fprintln(m.ctrlStdinWriter, msg)
 }
 
-func (m *MoteurJeu) construireConfig() ConfigResponse {
+func (m *MoteurJeu) construireConfig() types.ConfigResponse {
 	etatJeu := m.etat.(*etat.EtatJeu)
 
 	campsJSON := make(map[int]map[string]interface{})
@@ -427,7 +392,7 @@ func (m *MoteurJeu) construireConfig() ConfigResponse {
 		}
 	}
 
-	return ConfigResponse{
+	return types.ConfigResponse{
 		Camps:         campsJSON,
 		Joueurs:       joueursJSON,
 		JoueurLocalId: m.joueurID,

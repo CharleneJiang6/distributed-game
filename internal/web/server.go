@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	types "sr05_projet/internal/types"
 	"sr05_projet/pkg/affichage"
 
 	"github.com/gorilla/websocket"
@@ -26,56 +27,18 @@ type Server struct {
 
 	// Communication avec MoteurJeu
 	// actionChan pour envoyer les actions du client au moteur
-	actionChan chan ActionRequest
+	actionChan chan types.ActionRequest
 
 	// updateChan pour recevoir les mises à jour d'état du moteur
-	updateChan chan StateUpdate
+	updateChan chan types.StateUpdate
 
 	// configReqChan pour demander la config du moteur
-	configReqChan chan ConfigRequest
-}
-
-// ─── Messages ──────────────────────────────────────────────────────────────────
-
-// ActionRequest représente une action du client
-type ActionRequest struct {
-	Type string
-	Src  int
-	Dst  int
-	Qty  float64
-	Camp int
-	J_id int
-}
-
-// StateUpdate représente l'état du jeu à envoyer au client
-type StateUpdate struct {
-	Camps     map[int]map[string]interface{} `json:"camps"`
-	Joueurs   map[int]map[string]interface{} `json:"joueurs"`
-	Timestamp int                            `json:"timestamp"`
-}
-
-// ClientPageData pour le rendu du template HTML
-type ClientPageData struct {
-	JoueurLocalID int
-}
-
-// ConfigResponse pour /api/config
-type ConfigResponse struct {
-	Camps         map[int]map[string]interface{} `json:"camps"`
-	Joueurs       map[int]map[string]interface{} `json:"joueurs"`
-	JoueurLocalId int                            `json:"joueurLocalId"`
-	SiteID        int                            `json:"siteID"`
-	Timestamp     int                            `json:"timestamp"`
-}
-
-// ConfigRequest pour demander la config au moteur
-type ConfigRequest struct {
-	ResponseChan chan ConfigResponse
+	configReqChan chan types.ConfigRequest
 }
 
 // ─── Serveur HTTP/WebSocket (aucune logique métier) ──────────────────────────
 
-func NewServer(joueurID, port int, actionChan chan ActionRequest, updateChan chan StateUpdate, configReqChan chan ConfigRequest) *Server {
+func NewServer(joueurID, port int, actionChan chan types.ActionRequest, updateChan chan types.StateUpdate, configReqChan chan types.ConfigRequest) *Server {
 	return &Server{
 		joueurID:      joueurID,
 		port:          port,
@@ -112,16 +75,16 @@ func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	tmpl.Execute(w, ClientPageData{JoueurLocalID: s.joueurID})
+	tmpl.Execute(w, types.ClientPageData{JoueurLocalID: s.joueurID})
 }
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
-	respChan := make(chan ConfigResponse, 1)
+	respChan := make(chan types.ConfigResponse, 1)
 
 	select {
-	case s.configReqChan <- ConfigRequest{ResponseChan: respChan}:
+	case s.configReqChan <- types.ConfigRequest{ResponseChan: respChan}:
 	case <-time.After(5 * time.Second):
 		http.Error(w, `{"error":"timeout moteur"}`, 500)
 		return
@@ -177,10 +140,10 @@ func (s *Server) wsUnregister(conn *websocket.Conn) {
 func (s *Server) handleClientAction(msg map[string]interface{}) {
 	actType, _ := msg["type"].(string)
 
-	var req ActionRequest
+	var req types.ActionRequest
 	switch actType {
 	case "EnvoyerSoldats":
-		req = ActionRequest{
+		req = types.ActionRequest{
 			Type: "EnvoyerSoldats",
 			J_id: s.joueurID,
 			Src:  int(msg["campSourceID"].(float64)),
@@ -188,7 +151,7 @@ func (s *Server) handleClientAction(msg map[string]interface{}) {
 			Qty:  float64(int(msg["nombreSoldats"].(float64))),
 		}
 	case "DeplacerJoueur":
-		req = ActionRequest{
+		req = types.ActionRequest{
 			Type: "DeplacerJoueur",
 			J_id: s.joueurID,
 			Src:  int(msg["campSourceID"].(float64)),

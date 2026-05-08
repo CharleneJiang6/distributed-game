@@ -2,6 +2,8 @@ package main
 
 import (
 	"flag"
+	"sr05_projet/internal/jeu"
+	types "sr05_projet/internal/types"
 	"sr05_projet/internal/web"
 	"sr05_projet/pkg/affichage"
 )
@@ -14,11 +16,11 @@ func main() {
 	flag.Parse()
 
 	// Les 3 canaux qui relient Server ↔ MoteurJeu
-	actionChan := make(chan web.ActionRequest, 50)
-	updateChan := make(chan web.StateUpdate, 50)
-	configReqChan := make(chan web.ConfigRequest, 16)
+	actionChan := make(chan types.ActionRequest, 50)
+	updateChan := make(chan types.StateUpdate, 50)
+	configReqChan := make(chan types.ConfigRequest, 16)
 
-	moteur := web.NewMoteurJeu(*numero, *numero, actionChan, updateChan, configReqChan)
+	moteur := jeu.NewMoteurJeu(*numero, *numero, actionChan, updateChan, configReqChan)
 	serveur := web.NewServer(*numero, *port, actionChan, updateChan, configReqChan)
 
 	go moteur.Demarrer()
