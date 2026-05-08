@@ -20,27 +20,6 @@ import (
 func NewMoteurJeu(joueurID, siteID int, actionChan chan ActionRequest, updateChan chan StateUpdate, configReqChan chan ConfigRequest) *MoteurJeu {
 	affichage.Init("moteur")
 
-	// ID pour le contrôleur : 0-based
-	ctrlSiteID := siteID - 1
-	orch := controleur.NouvelOrchestateur(ctrlSiteID, controleur.NombreSites)
-
-	// Création des pipes pour rediriger stdin/stdout du contrôleur
-	stdinR, stdinW, err := os.Pipe()
-	if err != nil {
-		panic(fmt.Sprintf("création pipe stdin: %v", err))
-	}
-	stdoutR, stdoutW, err := os.Pipe()
-	if err != nil {
-		panic(fmt.Sprintf("création pipe stdout: %v", err))
-	}
-
-	// Remplacement des flux standard pour le contrôleur
-	os.Stdin = stdinR
-	os.Stdout = stdoutW
-
-	// Lancement de la boucle du contrôleur
-	go orch.Demarrer()
-
 	// Créer l'état du jeu
 	campsCopie := make(map[int]*modeles.Camp)
 	for id, c := range constantes.Camps {
@@ -53,6 +32,9 @@ func NewMoteurJeu(joueurID, siteID int, actionChan chan ActionRequest, updateCha
 		joueursCopie[id] = copie
 	}
 	etatJeu := etat.NewEtatJeu(campsCopie, joueursCopie)
+
+	stdinW := os.Stdout
+	stdoutR := os.Stdin
 
 	m := &MoteurJeu{
 		joueurID:         joueurID,
@@ -261,7 +243,7 @@ func (m *MoteurJeu) finirPartieAuto() {
 
 // ─── Lecture de la sortie du contrôleur ────────────────────────────────────────
 func (m *MoteurJeu) traiterSortieController() {
-	scanner := bufio.NewScanner(m.ctrlStdoutReader.(*os.File))
+	scanner := bufio.NewScanner(m.ctrlStdoutReader)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if line == "" {
@@ -278,13 +260,17 @@ func (m *MoteurJeu) traiterSortieController() {
 				affichage.AffichageW("moteur", "debutSC reçu mais personne en attente")
 			}
 
-		case strings.HasPrefix(line, controleur.SepChamps+controleur.SepCleVal):
-			// Message de contrôle (réseau) — à implémenter si multi-site
-			affichage.AffichageI("moteur", fmt.Sprintf("Message contrôle reçu (multi-site): %s", line))
+		case strings.HasPrefix(line, controleur.SepChamps+controleur.SepCleVal): // message de contrôle
+			affichage.AffichageI("moteur", fmt.Sprintf("Message contrôle reçu: %s", line))
 
 		default:
-			// Payload applicatif (action distante)
-			m.appliquerMessageControle(line)
+			trimmed := strings.TrimSpace(line)
+			if strings.HasPrefix(trimmed, "{") { // type JSON detecté
+				// Payload applicatif (action distante)
+				m.appliquerMessageControle(trimmed)
+			} else {
+				affichage.AffichageW("moteur", fmt.Sprintf("Ligne ignorée (ni contrôle ni JSON): %s", line))
+			}
 		}
 	}
 }
@@ -354,7 +340,7 @@ func (m *MoteurJeu) pousserEtat() {
 // ─── Utilitaires ───────────────────────────────────────────────────────────────
 
 func (m *MoteurJeu) ecrireControleur(msg string) {
-	fmt.Fprintln(m.ctrlStdinWriter.(*os.File), msg)
+	fmt.Fprintln(m.ctrlStdinWriter, msg)
 }
 
 func (m *MoteurJeu) construireConfig() ConfigResponse {

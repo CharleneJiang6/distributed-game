@@ -1,6 +1,7 @@
 package web
 
 import (
+	"os"
 	"sync"
 
 	"github.com/gorilla/websocket"
@@ -78,11 +79,10 @@ type MoteurJeu struct {
 	configReqChan chan ConfigRequest
 
 	// État du jeu
-	mu   sync.RWMutex
 	etat interface{} // *etat.EtatJeu (type réel du package internal/jeu/etat)
 
 	// Contrôleur distribué
-	ctrlStdinWriter  interface{} // *os.File
-	ctrlStdoutReader interface{} // *os.File
+	ctrlStdinWriter  *os.File
+	ctrlStdoutReader *os.File
 	debutSCChan      chan struct{}
 }

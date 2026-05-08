@@ -42,6 +42,7 @@ mkfifo /tmp/in_C3 /tmp/out_C3
 mkfifo /tmp/in_A4 /tmp/out_A4
 mkfifo /tmp/in_C4 /tmp/out_C4
 
+# App et Contrôleur 1 (Port Web: 8081)
 ./application -n 1 -port 8081 < /tmp/in_A1 > /tmp/out_A1 &
 ./controleur -site=1 -nbsites=4 < /tmp/in_C1 > /tmp/out_C1 &
 

@@ -29,8 +29,8 @@ func ParserMessage(msg string) *Message {
 		}
 
 		// Format: =cle=valeur
-		tabCleVal := strings.Split(keyVal[1:], SepCleVal)
-		if len(tabCleVal) >= 2 {
+		tabCleVal := strings.SplitN(keyVal[1:], SepCleVal, 2)
+		if len(tabCleVal) == 2 {
 			champs[tabCleVal[0]] = tabCleVal[1]
 		}
 	}

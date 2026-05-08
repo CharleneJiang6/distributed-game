@@ -162,7 +162,7 @@ func (o *Orchestrateur) surUpdateApp(msgApp string) {
 
 	msgUpdate := FormaterMessage(
 		"type", TypeUPDATE,
-		"msg", msgApp,
+		"msg", msgApp, // n'a pas de préfixe "update:"
 		"hlg", strconv.Itoa(estampille),
 		"src", strconv.Itoa(o.siteID),
 	)
@@ -288,8 +288,9 @@ func (o *Orchestrateur) surUPDATE(m *Message, srcSite int) {
 
 	msgApp := m.TrouverValeur("msg")
 
-	o.envoyerApp(msgApp) // contient déjà le préfixe protocolaire ":update"
+	o.envoyerApp(msgApp) // ne contient pas le préfixe ":update"
 	affichage.AffichageI("ctrl→app", fmt.Sprintf("[UPDATE] site %d", srcSite))
+	//affichage.AffichageI("ctrl→app", fmt.Sprintf("[UPDATE] site %d payload COUCOU=%s", srcSite, msgApp)) // TODO: remove debug
 }
 
 // surMARKER traite la réception d'un marqueur de snapshot.

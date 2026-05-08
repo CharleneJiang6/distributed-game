@@ -19,23 +19,6 @@ const (
 	DebutSC   = "debutSC"   // Le contrôleur autorise l'entrée en SC
 
 	// Séparateurs pour le format de messages réseau
-	SepChamps = "," // Séparateur entre champs
+	SepChamps = ";" // Séparateur entre champs
 	SepCleVal = "=" // Séparateur clé-valeur
 )
-
-// Config représente la configuration d'une instance de contrôleur
-type Config struct {
-	SiteID      int // Identifiant unique du site (0 à NombreSites-1)
-	NombreSites int // Nombre total de sites dans le système
-}
-
-// NewConfig crée une nouvelle configuration avec validation du siteID
-func NewConfig(siteID int) *Config {
-	if siteID < 0 || siteID >= NombreSites {
-		siteID = 0
-	}
-	return &Config{
-		SiteID:      siteID,
-		NombreSites: NombreSites,
-	}
-}
