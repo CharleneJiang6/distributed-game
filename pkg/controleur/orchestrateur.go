@@ -2,6 +2,7 @@ package controleur
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"os"
 	"sr05_projet/pkg/affichage"
@@ -19,6 +20,7 @@ type Orchestrateur struct {
 	nbSites     int                      // Nombre total de sites dans le réseau
 	fileAttente *distribues.FileRepartie // Gestionnaire de la file d'attente répartie
 	enAttenteSC bool                     // Indique si une goroutine attend l'autorisation d'entrée en SC
+	snapshot    *distribues.Snapshot
 }
 
 // NouvelOrchestateur crée une nouvelle instance d'orchestrateur.
@@ -32,6 +34,7 @@ func NouvelOrchestateur(siteID, nbSites int) *Orchestrateur {
 		nbSites:     nbSites,
 		fileAttente: distribues.NouvelleFileRepartie(nbSites),
 		enAttenteSC: false,
+		snapshot:    distribues.NewSnapshot(),
 	}
 }
 
@@ -79,6 +82,10 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 
 	case msg == Snapshot:
 		o.surSnapshot()
+
+	case strings.HasPrefix(msg, SnapshotState):
+		etatJSON := strings.TrimPrefix(msg, SnapshotState)
+		o.surSnapshotState(etatJSON)
 
 	case strings.HasPrefix(msg, Update):
 		msgApp := strings.TrimPrefix(msg, Update)
@@ -150,6 +157,76 @@ func (o *Orchestrateur) surFinSC() {
 	affichage.AffichageI("ctrl", fmt.Sprintf("diffusion [REL] %s", FormaterEstampille(estampille, o.siteID)))
 }
 
+func (o *Orchestrateur) surSnapshotState(etatJSON string) {
+	etatLocal := o.construireEtatLocalSnapshot([]byte(etatJSON))
+
+	if o.snapshot.Initiateur {
+		o.snapshot.EtatLocal = &etatLocal
+		o.snapshot.EtatsRecus = append(o.snapshot.EtatsRecus, etatLocal)
+		o.verifierFinSnapshot()
+		return
+	}
+
+	o.snapshot.EtatLocal = &etatLocal
+	o.envoyerEtatSnapshot(etatLocal, o.snapshot.Bilan)
+}
+
+func (o *Orchestrateur) envoyerEtatSnapshot(etatLocal distribues.EtatLocalSnapshot, bilan int) {
+	donnees, err := json.Marshal(etatLocal)
+	if err != nil {
+		affichage.AffichageE("ctrl", fmt.Sprintf("erreur sérialisation état snapshot: %v", err))
+		return
+	}
+
+	msg := FormaterMessage(
+		"type", TypeSNAPSHOT_ETAT,
+		"snapshot", strconv.Itoa(o.snapshot.ID),
+		"src", strconv.Itoa(o.siteID),
+		"bilan", strconv.Itoa(bilan),
+		"etat", string(donnees),
+	)
+
+	o.envoyerReseau(msg)
+	affichage.AffichageI("ctrl", fmt.Sprintf("envoi [SNAPSHOT_ETAT] bilan=%d", bilan))
+}
+
+func (o *Orchestrateur) surEtatSnapshot(m *Message, srcSite int) {
+	if !o.snapshot.Initiateur {
+		return
+	}
+
+	bilan, _ := strconv.Atoi(m.TrouverValeur("bilan"))
+
+	var etatLocal distribues.EtatLocalSnapshot
+	if err := json.Unmarshal([]byte(m.TrouverValeur("etat")), &etatLocal); err != nil {
+		affichage.AffichageE("ctrl", fmt.Sprintf("erreur décodage état snapshot: %v", err))
+		return
+	}
+
+	o.snapshot.AjouterEtat(etatLocal, bilan)
+
+	affichage.AffichageI("ctrl", fmt.Sprintf(
+		"réception [SNAPSHOT_ETAT] site=%d bilan=%d états_restants=%d messages_restants=%d",
+		srcSite,
+		bilan,
+		o.snapshot.NbEtatsAttendus,
+		o.snapshot.NbMsgAttendus,
+	))
+
+	o.verifierFinSnapshot()
+}
+
+func (o *Orchestrateur) construireEtatLocalSnapshot(etatJeuJSON []byte) distribues.EtatLocalSnapshot {
+	horloge, file := o.fileAttente.CopierEtat()
+
+	return distribues.EtatLocalSnapshot{
+		SiteID:     o.siteID,
+		Estampille: horloge,
+		File:       file,
+		EtatJeu:    etatJeuJSON,
+	}
+}
+
 // surUpdateApp traite une mise à jour de l'application.
 // Enrichit le message avec les métadonnées de contrôle et le diffuse au réseau.
 //
@@ -162,19 +239,54 @@ func (o *Orchestrateur) surUpdateApp(msgApp string) {
 
 	msgUpdate := FormaterMessage(
 		"type", TypeUPDATE,
-		"msg", msgApp, // n'a pas de préfixe "update:"
+		"msg", msgApp,
 		"hlg", strconv.Itoa(estampille),
 		"src", strconv.Itoa(o.siteID),
+		"color", o.snapshot.Couleur,
+		"snapshot", strconv.Itoa(o.snapshot.ID),
 	)
 
 	o.envoyerReseau(msgUpdate)
+	o.snapshot.Bilan += o.nbSites - 1
+
 	affichage.AffichageI("ctrl", "diffusion [UPDATE]")
 }
 
 // surSnapshot traite une demande de snapshot de l'application.
 // TODO: Implémenter l'algorithme de Chandy-Lamport avec horloges vectorielles.
 func (o *Orchestrateur) surSnapshot() {
-	affichage.AffichageI("app→ctrl", "[snapshot]")
+	affichage.AffichageI("app→ctrl", "[snapshot] demandé")
+
+	if o.snapshot.EstRouge() {
+		affichage.AffichageW("ctrl", "snapshot déjà en cours ou déjà pris")
+		return
+	}
+
+	o.snapshot.ID++
+	o.snapshot.Couleur = distribues.CouleurRouge
+	o.snapshot.Initiateur = true
+	o.snapshot.NbEtatsAttendus = o.nbSites - 1
+	o.snapshot.NbMsgAttendus = o.snapshot.Bilan
+	o.snapshot.EtatsRecus = nil
+	o.snapshot.MessagesPrepost = nil
+
+	o.envoyerApp(SnapshotStateRequest)
+
+	msgStart := FormaterMessage(
+		"type", TypeSNAPSHOT_START,
+		"snapshot", strconv.Itoa(o.snapshot.ID),
+		"src", strconv.Itoa(o.siteID),
+	)
+
+	o.envoyerReseau(msgStart)
+
+	affichage.AffichageI("ctrl", fmt.Sprintf(
+		"snapshot initié id=%d bilan=%d états_attendus=%d messages_attendus=%d",
+		o.snapshot.ID,
+		o.snapshot.Bilan,
+		o.snapshot.NbEtatsAttendus,
+		o.snapshot.NbMsgAttendus,
+	))
 }
 
 // traiterMessageReseau traite les messages provenant du réseau.
@@ -212,7 +324,36 @@ func (o *Orchestrateur) traiterMessageReseau(m *Message) {
 
 	case TypeMARKER:
 		o.surMARKER(m, srcSite)
+
+	case TypeSNAPSHOT_START:
+		o.surSnapshotStart(m, srcSite)
+
+	case TypeSNAPSHOT_ETAT:
+		o.surEtatSnapshot(m, srcSite)
+
+	case TypeSNAPSHOT_PREPOST:
+		o.surPrepostSnapshot(m, srcSite)
 	}
+}
+
+func (o *Orchestrateur) surSnapshotStart(m *Message, srcSite int) {
+	if o.snapshot.EstRouge() {
+		return
+	}
+
+	snapshotID, _ := strconv.Atoi(m.TrouverValeur("snapshot"))
+
+	o.snapshot.ID = snapshotID
+	o.snapshot.Couleur = distribues.CouleurRouge
+	o.snapshot.Initiateur = false
+
+	o.envoyerApp(SnapshotStateRequest)
+
+	affichage.AffichageI("ctrl", fmt.Sprintf(
+		"réception [SNAPSHOT_START] du site %d, prise état local snapshot=%d",
+		srcSite,
+		snapshotID,
+	))
 }
 
 // surREQ traite la réception d'une requête d'entrée en SC.
@@ -281,16 +422,91 @@ func (o *Orchestrateur) surREL(m *Message, srcSite int) {
 	}
 }
 
+func (o *Orchestrateur) envoyerPrepostSnapshot(message string) {
+	msg := FormaterMessage(
+		"type", TypeSNAPSHOT_PREPOST,
+		"snapshot", strconv.Itoa(o.snapshot.ID),
+		"src", strconv.Itoa(o.siteID),
+		"message", message,
+	)
+
+	o.envoyerReseau(msg)
+	affichage.AffichageI("ctrl", "envoi [SNAPSHOT_PREPOST]")
+}
+
+func (o *Orchestrateur) surPrepostSnapshot(m *Message, srcSite int) {
+	if !o.snapshot.Initiateur {
+		return
+	}
+
+	prepost := distribues.MessagePrepostSnapshot{
+		SiteIDSource: srcSite,
+		Message:      m.TrouverValeur("message"),
+	}
+
+	o.snapshot.AjouterPrepost(prepost)
+
+	affichage.AffichageI("ctrl", fmt.Sprintf(
+		"réception [SNAPSHOT_PREPOST] site=%d messages_restants=%d",
+		srcSite,
+		o.snapshot.NbMsgAttendus,
+	))
+
+	o.verifierFinSnapshot()
+}
+
+func (o *Orchestrateur) verifierFinSnapshot() {
+	if !o.snapshot.Termine() {
+		return
+	}
+
+	global := o.snapshot.ConstruireGlobal(o.siteID)
+
+	donnees, err := json.MarshalIndent(global, "", "  ")
+	if err != nil {
+		affichage.AffichageE("ctrl", fmt.Sprintf("erreur génération snapshot global: %v", err))
+		return
+	}
+
+	nomFichier := fmt.Sprintf("snapshot_%d_site_%d.json", o.snapshot.ID, o.siteID)
+
+	if err := os.WriteFile(nomFichier, donnees, 0644); err != nil {
+		affichage.AffichageE("ctrl", fmt.Sprintf("erreur écriture snapshot: %v", err))
+		return
+	}
+
+	affichage.AffichageS("ctrl", fmt.Sprintf("snapshot global terminé: %s", nomFichier))
+}
+
 // surUPDATE traite la réception d'une mise à jour de l'état répliqué.
 // Extrait le message applicatif et le transmet à l'application locale.
 func (o *Orchestrateur) surUPDATE(m *Message, srcSite int) {
 	affichage.AffichageI("ctrl", fmt.Sprintf("réception [UPDATE] du site %d", srcSite))
 
+	o.snapshot.Bilan--
+
+	couleurMsg := m.TrouverValeur("color")
+
+	if couleurMsg == distribues.CouleurRouge && o.snapshot.Couleur == distribues.CouleurBlanc {
+		o.snapshot.Couleur = distribues.CouleurRouge
+		o.snapshot.ID, _ = strconv.Atoi(m.TrouverValeur("snapshot"))
+
+		o.envoyerApp(SnapshotStateRequest)
+
+		affichage.AffichageI("ctrl", fmt.Sprintf(
+			"premier message rouge reçu, prise du snapshot local id=%d",
+			o.snapshot.ID,
+		))
+	}
+
+	if couleurMsg == distribues.CouleurBlanc && o.snapshot.Couleur == distribues.CouleurRouge {
+		o.envoyerPrepostSnapshot(m.Brut)
+	}
+
 	msgApp := m.TrouverValeur("msg")
 
-	o.envoyerApp(msgApp) // ne contient pas le préfixe ":update"
+	o.envoyerApp(msgApp)
 	affichage.AffichageI("ctrl", fmt.Sprintf("envoi [UPDATE] du site %d vers l'app", srcSite))
-	//affichage.AffichageI("ctrl→app", fmt.Sprintf("[UPDATE] site %d payload COUCOU=%s", srcSite, msgApp)) // TODO: remove debug
 }
 
 // surMARKER traite la réception d'un marqueur de snapshot.

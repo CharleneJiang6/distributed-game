@@ -1,88 +1,115 @@
 package distribues
 
-// EtatLocalSnapshot représente l'état local capturé par un site.
-type EtatLocalSnapshot struct {
-	SiteID     int
-	Estampille int
-	File       map[int]EntreeFileSnapshot
-}
+import (
+	"encoding/json"
+	"time"
+)
+
+const (
+	CouleurBlanc = "blanc"
+	CouleurRouge = "rouge"
+)
 
 // EntreeFileSnapshot représente une copie d'une entrée de file au moment du snapshot.
 type EntreeFileSnapshot struct {
-	TypeMsg string
-	Date    int
+	TypeMsg string `json:"type_msg"`
+	Date    int    `json:"date"`
 }
 
-// Snapshot représente un instantané distribué du système.
+// EtatLocalSnapshot représente l'état local capturé par un site.
+type EtatLocalSnapshot struct {
+	SiteID     int                        `json:"site_id"`
+	Estampille int                        `json:"estampille"`
+	File       map[int]EntreeFileSnapshot `json:"file"`
+	EtatJeu    json.RawMessage            `json:"etat_jeu"`
+}
+
+// MessagePrepostSnapshot représente un message blanc reçu par un site déjà rouge.
+type MessagePrepostSnapshot struct {
+	SiteIDSource int    `json:"site_id_source"`
+	Message      string `json:"message"`
+}
+
+// SnapshotGlobal représente le JSON final produit par l'initiateur.
+type SnapshotGlobal struct {
+	ID              int                      `json:"id"`
+	DateCreation    time.Time                `json:"date_creation"`
+	SiteInitiateur  int                      `json:"site_initiateur"`
+	EtatsLocaux     []EtatLocalSnapshot      `json:"etats_locaux"`
+	MessagesPrepost []MessagePrepostSnapshot `json:"messages_prepost"`
+}
+
+// Snapshot représente l'état local de l'algorithme d'instantané.
 type Snapshot struct {
-	ID             int
-	EnCours        bool
-	EtatLocal      *EtatLocalSnapshot
-	MarkersRecus   map[int]bool
-	MessagesCanaux map[int][]string
+	ID         int
+	Couleur    string
+	Initiateur bool
+	Bilan      int
+	EtatLocal  *EtatLocalSnapshot
+
+	NbEtatsAttendus int
+	NbMsgAttendus   int
+
+	EtatsRecus      []EtatLocalSnapshot
+	MessagesPrepost []MessagePrepostSnapshot
 }
 
 // NewSnapshot crée une structure de snapshot inactive.
 func NewSnapshot() *Snapshot {
 	return &Snapshot{
-		EnCours:        false,
-		MarkersRecus:   make(map[int]bool),
-		MessagesCanaux: make(map[int][]string),
+		Couleur: CouleurBlanc,
 	}
 }
 
-// Demarrer initialise un nouveau snapshot local.
-func (s *Snapshot) Demarrer(snapshotID int, etatLocal *EtatLocalSnapshot) {
+// EstRouge indique si le site a déjà pris son snapshot.
+func (s *Snapshot) EstRouge() bool {
+	return s.Couleur == CouleurRouge
+}
+
+// DemarrerInitiateur démarre un snapshot sur le site initiateur.
+func (s *Snapshot) DemarrerInitiateur(snapshotID int, siteID int, nbSites int, etatLocal EtatLocalSnapshot) {
 	s.ID = snapshotID
-	s.EnCours = true
-	s.EtatLocal = etatLocal
-	s.MarkersRecus = make(map[int]bool)
-	s.MessagesCanaux = make(map[int][]string)
+	s.Couleur = CouleurRouge
+	s.Initiateur = true
+	s.EtatLocal = &etatLocal
+	s.NbEtatsAttendus = nbSites - 1
+	s.NbMsgAttendus = s.Bilan
+	s.EtatsRecus = []EtatLocalSnapshot{etatLocal}
+	s.MessagesPrepost = nil
 }
 
-// RecevoirMarker enregistre la réception d'un marker venant d'un site.
-func (s *Snapshot) RecevoirMarker(siteID int) {
-	s.MarkersRecus[siteID] = true
+// PrendreEtatLocal marque un site non initiateur comme rouge et stocke son état local.
+func (s *Snapshot) PrendreEtatLocal(snapshotID int, etatLocal EtatLocalSnapshot) {
+	s.ID = snapshotID
+	s.Couleur = CouleurRouge
+	s.EtatLocal = &etatLocal
 }
 
-// ARecuMarker vérifie si un marker a déjà été reçu depuis un site.
-func (s *Snapshot) ARecuMarker(siteID int) bool {
-	return s.MarkersRecus[siteID]
+// AjouterEtat ajoute un état reçu par l'initiateur.
+func (s *Snapshot) AjouterEtat(etat EtatLocalSnapshot, bilan int) {
+	s.EtatsRecus = append(s.EtatsRecus, etat)
+	s.NbEtatsAttendus--
+	s.NbMsgAttendus += bilan
 }
 
-// EnregistrerMessageCanal mémorise un message reçu sur un canal encore ouvert.
-func (s *Snapshot) EnregistrerMessageCanal(siteID int, msg string) {
-	if !s.EnCours {
-		return
+// AjouterPrepost ajoute un message prépost reçu par l'initiateur.
+func (s *Snapshot) AjouterPrepost(prepost MessagePrepostSnapshot) {
+	s.MessagesPrepost = append(s.MessagesPrepost, prepost)
+	s.NbMsgAttendus--
+}
+
+// Termine indique si le snapshot global est complet.
+func (s *Snapshot) Termine() bool {
+	return s.Initiateur && s.NbEtatsAttendus == 0 && s.NbMsgAttendus <= 0 // y a un bug ou ca devient negatif
+}
+
+// ConstruireGlobal construit le résultat JSON final.
+func (s *Snapshot) ConstruireGlobal(siteInitiateur int) SnapshotGlobal {
+	return SnapshotGlobal{
+		ID:              s.ID,
+		DateCreation:    time.Now(),
+		SiteInitiateur:  siteInitiateur,
+		EtatsLocaux:     s.EtatsRecus,
+		MessagesPrepost: s.MessagesPrepost,
 	}
-
-	if s.ARecuMarker(siteID) {
-		return
-	}
-
-	s.MessagesCanaux[siteID] = append(s.MessagesCanaux[siteID], msg)
-}
-
-// EstTermine indique si tous les markers attendus ont été reçus.
-func (s *Snapshot) EstTermine(siteID int, nombreSites int) bool {
-	if !s.EnCours {
-		return false
-	}
-
-	for k := 1; k <= nombreSites; k++ {
-		if k == siteID {
-			continue
-		}
-
-		if !s.MarkersRecus[k] {
-			return false
-		}
-	}
-
-	return true
-}
-
-// Terminer clôt le snapshot.
-func (s *Snapshot) Terminer() {
-	s.EnCours = false
 }

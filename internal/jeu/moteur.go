@@ -2,6 +2,7 @@ package jeu
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -274,20 +275,29 @@ func (m *MoteurJeu) traiterSortieController() {
 				affichage.AffichageW("moteur", "debutSC reçu mais personne en attente")
 			}
 
-		//case strings.HasPrefix(line, controleur.SepChamps+controleur.SepCleVal): // message de contrôle
-		//	affichage.AffichageI("moteur", fmt.Sprintf("Message contrôle reçu: %s", line))
+		case line == controleur.SnapshotStateRequest:
+			m.envoyerEtatSnapshotControleur()
 
 		default:
 			trimmed := strings.TrimSpace(line)
-			if strings.HasPrefix(trimmed, "{") { // type JSON detecté
-				// Payload applicatif (action distante)
+			if strings.HasPrefix(trimmed, "{") {
 				m.appliquerMessageControle(trimmed)
 			}
-			//else {
-			//	affichage.AffichageW("moteur", fmt.Sprintf("Ligne ignorée (ni contrôle ni JSON): %s", line))
-			//}
 		}
 	}
+}
+
+func (m *MoteurJeu) envoyerEtatSnapshotControleur() {
+	config := m.construireConfig()
+
+	donnees, err := json.Marshal(config)
+	if err != nil {
+		affichage.AffichageE("moteur", fmt.Sprintf("erreur sérialisation snapshot local: %v", err))
+		return
+	}
+
+	m.ecrireControleur(controleur.SnapshotState + string(donnees))
+	affichage.AffichageI("moteur", "état snapshot envoyé au contrôleur")
 }
 
 func (m *MoteurJeu) appliquerMessageControle(msg string) {

@@ -165,3 +165,17 @@ func (f *FileRepartie) ObtenirHorloge() int {
 func (f *FileRepartie) ObtenirEstampille(siteID int) (int, int) {
 	return f.horlogeLocale, siteID
 }
+
+// CopierEtat retourne une copie de l'état interne de la file répartie.
+func (f *FileRepartie) CopierEtat() (int, map[int]EntreeFileSnapshot) {
+	copie := make(map[int]EntreeFileSnapshot)
+
+	for siteID, entree := range f.tab {
+		copie[siteID] = EntreeFileSnapshot{
+			TypeMsg: entree.Type,
+			Date:    entree.Date,
+		}
+	}
+
+	return f.horlogeLocale, copie
+}
