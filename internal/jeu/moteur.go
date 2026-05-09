@@ -106,6 +106,12 @@ func (m *MoteurJeu) traiterActions() {
 		<-m.debutSCChan
 		affichage.AffichageS("moteur", "debutSC reçu")
 
+		if req.Type == "Snapshot" {
+			m.ecrireControleur(controleur.Snapshot)
+			m.ecrireControleur(controleur.FinSC)
+			affichage.AffichageI("moteur", "finSC envoyé pour snapshot")
+			continue
+		}
 		// Exécuter l'action localement
 		m.executerActionLocale(req)
 
@@ -138,7 +144,8 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 			CampID:   req.Camp,
 			Quantite: int(req.Qty),
 		}
-
+	case "Snapshot":
+		act = &action.ActionSnapshot{}
 	default:
 		affichage.AffichageW("moteur", fmt.Sprintf("Type d'action inconnu: %s", req.Type))
 		return

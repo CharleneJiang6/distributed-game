@@ -162,10 +162,6 @@ function afficherCarte() {
     if (sourceSelectionnee === campConf.id || destinationSelectionnee === campConf.id) {
       boite.classList.add('selected');
     }
-    snapshotBtn = document.getElementById('snapshot-btn');
-    if (snapshotBtn) {
-      snapshotBtn.addEventListener('click', surSnapshot);
-    }
 
     noeud.querySelector('.camp-name').textContent = donneesCamp.nom || `Camp ${campConf.id}`;
     noeud.querySelector('.camp-soldiers').textContent = donneesCamp.nbSoldats ?? '?';
@@ -198,9 +194,12 @@ function definirMode(mode) {
 }
 
 function surSnapshot() {
-  if (!socketWeb || socketWeb.readyState !== WebSocket.OPEN) return;
+  if (!socketWeb || socketWeb.readyState !== WebSocket.OPEN) {
+    journal('Snapshot impossible: WebSocket fermée', 'err');
+    return;
+  }
   socketWeb.send(JSON.stringify({ type: 'Snapshot' }));
-  journal('Demande de snapshot envoyée', 'info');
+  journal('Demande de snapshot envoyée', 'ok');
 }
 
 
@@ -379,6 +378,11 @@ async function initialiser() {
     }
 
     document.getElementById('site-info').textContent = `SITE ${configuration.siteID} | JOUEUR ${JOUEUR_ID}`;
+
+    const snapshotBtn = document.getElementById('snapshot-btn');
+    if (snapshotBtn) {
+      snapshotBtn.addEventListener('click', surSnapshot);
+    }
 
     for (const c of configuration.camps) {
       etat.camps[c.id] = { ...c, proprietaire: c.proprietaire ?? -1 };

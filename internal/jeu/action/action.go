@@ -410,3 +410,19 @@ func (a *ActionVerifierRespawn) Executer(etat *etat.EtatJeu) {
 		}
 	}
 }
+
+type ActionSnapshot struct {
+}
+
+func (a *ActionSnapshot) EstValide(etat *etat.EtatJeu) bool {
+	return true
+}
+
+func (a *ActionSnapshot) CreerMiseAJour() md.MiseAJour {
+	return md.MiseAJour{
+		Type: "Snapshot",
+	}
+}
+
+func (a *ActionSnapshot) Executer(etat *etat.EtatJeu) {
+}
