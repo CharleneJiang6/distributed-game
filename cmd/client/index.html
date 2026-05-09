@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SR05 — Joueur {{.JoueurLocalID}}</title>
+<link rel="stylesheet" href="/static/style.css">
+<script>
+  const JOUEUR_ID = {{.JoueurLocalID}};
+</script>
+</head>
+<body>
+
+<header>
+  <div class="logo">SR05 // DISTRIBUTED WAR</div>
+  <div class="status-bar">
+    <span><span class="status-dot" id="ws-dot"></span><span id="ws-status">DÉCONNECTÉ</span></span>
+    <span id="peer-count">PEERS: 0</span>
+    <span class="player-badge" id="player-badge">JOUEUR {{.JoueurLocalID}}</span>
+  </div>
+</header>
+
+<main>
+  <div id="map-container">
+    <div id="game-map">
+      <svg id="map-svg"></svg>
+    </div>
+  </div>
+
+  <aside>
+    <div class="panel">
+      <div class="panel-title">⚔ Action</div>
+      <div class="mode-row">
+        <button class="btn-mode active" id="btn-mode-soldats" onclick="definirMode('soldats')">⚔ SOLDATS</button>
+        <button class="btn-mode" id="btn-mode-hero" onclick="definirMode('deplacement')">♟ HÉROS</button>
+      </div>
+
+      <div class="action-step">
+        <div class="action-label" id="action-label-src">1. CAMP SOURCE (votre camp)</div>
+        <div class="selection-display" id="src-display">—</div>
+      </div>
+
+      <div class="action-step">
+        <div class="action-label" id="action-label-dst">2. CAMP DESTINATION</div>
+        <div class="selection-display" id="dst-display">—</div>
+      </div>
+
+      <div class="action-step">
+        <div class="action-label">3. SOLDATS À ENVOYER</div>
+        <div class="qty-row" id="qty-row">
+          <input type="range" id="qty-slider" min="1" max="100" value="1" disabled>
+          <span class="qty-val" id="qty-val">1</span>
+        </div>
+      </div>
+
+      <button class="btn btn-fire" id="btn-send" disabled>▶ ENVOYER SOLDATS</button>
+      <button class="btn btn-reset" id="btn-reset">✕ RÉINITIALISER</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">⚑ Joueurs</div>
+      <div id="players-list"></div>
+    </div>
+
+    <div class="panel" id="log-panel">
+      <div class="panel-title">◎ Journal</div>
+      <div id="log-list"></div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <span id="timestamp">HLG: 0</span>
+  <span id="site-info">SITE — | JOUEUR —</span>
+</footer>
+
+<script src="/static/script.js"></script>
+</body>
+</html>

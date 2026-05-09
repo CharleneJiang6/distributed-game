@@ -149,21 +149,15 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 		return
 	}
 
-	// Valider et exécuter
-	if !act.EstValide(etatJeu) {
-		affichage.AffichageE("moteur", fmt.Sprintf("Action invalide: %s", req.Type))
-		return
-	}
-
-	act.Executer(etatJeu)
-	affichage.AffichageS("moteur", fmt.Sprintf("Action exécutée: %s", req.Type))
-
 	// Sérialiser pour le réseau
 	donneesJSON, err := action.TraiterAction(act, etatJeu)
 	if err != nil {
 		affichage.AffichageE("moteur", fmt.Sprintf("Sérialisation échouée: %v", err))
 		return
 	}
+
+	act.Executer(etatJeu)
+	affichage.AffichageS("moteur", fmt.Sprintf("Action exécutée: %s", req.Type))
 
 	// Envoyer au contrôleur
 	m.ecrireControleur(controleur.Update + string(donneesJSON))

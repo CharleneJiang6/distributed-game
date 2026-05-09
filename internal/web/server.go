@@ -59,6 +59,7 @@ func (s *Server) Demarrer() {
 	http.HandleFunc("/", s.serveHTML)
 	http.HandleFunc("/api/config", s.handleConfig)
 	http.HandleFunc("/ws", s.handleWebSocket)
+	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("cmd/client/static"))))
 
 	addr := fmt.Sprintf(":%d", s.port)
 	affichage.AffichageS("web", fmt.Sprintf("Serveur HTTP sur %s", addr))
@@ -70,7 +71,7 @@ func (s *Server) Demarrer() {
 // ─── HTTP Handlers ────────────────────────────────────────────────────────────
 
 func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request) {
-	tmpl, err := template.ParseFiles("cmd/app/client.html")
+	tmpl, err := template.ParseFiles("cmd/client/index.html")
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return

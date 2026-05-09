@@ -1,0 +1,395 @@
+// ============================ CONFIGURATION ============================
+const POSITIONS_CAMPS = {
+  1: { x: 10, y: 20 },  3: { x: 88, y: 20 },
+  2: { x: 10, y: 75 },  4: { x: 88, y: 75 },
+  5: { x: 32, y: 35 },  6: { x: 32, y: 62 },
+  7: { x: 55, y: 48 },  8: { x: 72, y: 35 },
+  9: { x: 72, y: 62 },
+};
+
+// ============================ ÉTAT ============================
+let etat = { camps: {}, joueurs: {}, timestamp: 0 };
+let configuration = null;
+let socketWeb = null;
+
+let sourceSelectionnee = null;
+let destinationSelectionnee = null;
+let modeActuel = 'soldats'; // 'soldats' ou 'deplacement'
+
+// ============================ JOURNAL ============================
+function journal(message, type = 'info') {
+  const conteneur = document.getElementById('log-list');
+  const horaire = new Date().toLocaleTimeString('fr-FR', { hour12: false });
+  const ligne = document.createElement('div');
+  ligne.className = `log-entry ${type}`;
+  ligne.innerHTML = `<span class="ts">${horaire}</span><span class="msg">${message}</span>`;
+  conteneur.prepend(ligne);
+  if (conteneur.children.length > 80) conteneur.lastChild.remove();
+}
+
+// ============================ WEBSOCKET ============================
+function connecterWebSocket() {
+  const protocole = location.protocol === 'https:' ? 'wss' : 'ws';
+  socketWeb = new WebSocket(`${protocole}://${location.host}/ws`);
+
+  socketWeb.onopen = () => {
+    definirEtatWS(true);
+    journal('Connexion WebSocket établie', 'ok');
+  };
+
+  socketWeb.onclose = () => {
+    definirEtatWS(false);
+    journal('Connexion perdue — reconnexion dans 2s…', 'err');
+    setTimeout(connecterWebSocket, 2000);
+  };
+
+  socketWeb.onerror = () => journal('Erreur WebSocket', 'err');
+
+  socketWeb.onmessage = (ev) => {
+    try {
+      const miseAJour = JSON.parse(ev.data);
+      appliquerMiseAJour(miseAJour);
+    } catch (e) {
+      journal('Message WS invalide', 'err');
+    }
+  };
+}
+
+function definirEtatWS(connecte) {
+  const point = document.getElementById('ws-dot');
+  point.className = 'status-dot' + (connecte ? ' connected' : '');
+  document.getElementById('ws-status').textContent = connecte ? 'CONNECTÉ' : 'DÉCONNECTÉ';
+}
+
+// ============================ TRAITEMENT DES DONNÉES ============================
+function appliquerMiseAJour(miseAJour) {
+  for (const [id, camp] of Object.entries(miseAJour.camps)) {
+    etat.camps[id] = camp;
+  }
+  for (const [id, joueur] of Object.entries(miseAJour.joueurs)) {
+    etat.joueurs[id] = joueur;
+  }
+  etat.timestamp = miseAJour.timestamp;
+
+  afficherCarte();
+  afficherJoueurs();
+  document.getElementById('timestamp').textContent = `HLG: ${etat.timestamp}`;
+}
+
+// ============================ AFFICHAGE DE LA CARTE ============================
+function classeCamp(camp) {
+  const proprio = camp.proprietaire;
+  if (proprio === -1 || proprio === null) return 'neutral';
+  const joueur = etat.joueurs[proprio];
+  if (!joueur) return 'neutral';
+  return joueur.equipe === 1 ? 'bleu' : 'rouge';
+}
+
+function nomProprietaire(camp) {
+  if (camp.proprietaire === -1 || camp.proprietaire === null) return 'Neutre';
+  const joueur = etat.joueurs[camp.proprietaire];
+  return joueur ? joueur.pseudonyme : '?';
+}
+
+function herosDansCamp(idCamp) {
+  return Object.values(etat.joueurs)
+    .filter(j => j.campActuel === idCamp && j.vivant && !j.elimine)
+    .map(j => j.pseudonyme);
+}
+
+function afficherCarte() {
+  if (!configuration) return;
+  const conteneurCarte = document.getElementById('game-map');
+  const svg = document.getElementById('map-svg');
+
+  // Arêtes
+  const aretesVues = new Set();
+  for (const camp of configuration.camps) {
+    const pos1 = POSITIONS_CAMPS[camp.id];
+    if (!pos1) continue;
+    for (const voisinId of (camp.voisins || [])) {
+      const cle = [Math.min(camp.id, voisinId), Math.max(camp.id, voisinId)].join('-');
+      if (aretesVues.has(cle)) continue;
+      aretesVues.add(cle);
+      const pos2 = POSITIONS_CAMPS[voisinId];
+      if (!pos2) continue;
+      let ligne = svg.querySelector(`line[data-edge="${cle}"]`);
+      if (!ligne) {
+        ligne = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        ligne.setAttribute('data-edge', cle);
+        ligne.setAttribute('class', 'map-edge');
+        svg.appendChild(ligne);
+      }
+      ligne.setAttribute('x1', pos1.x);
+      ligne.setAttribute('y1', pos1.y);
+      ligne.setAttribute('x2', pos2.x);
+      ligne.setAttribute('y2', pos2.y);
+    }
+  }
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+
+  // Camps
+  for (const campConf of configuration.camps) {
+    const donneesCamp = etat.camps[campConf.id] || campConf;
+    const pos = POSITIONS_CAMPS[campConf.id];
+    if (!pos) continue;
+
+    let noeud = conteneurCarte.querySelector(`.camp-node[data-id="${campConf.id}"]`);
+    if (!noeud) {
+      noeud = document.createElement('div');
+      noeud.className = 'camp-node';
+      noeud.dataset.id = campConf.id;
+      noeud.innerHTML = `
+        <div class="camp-box">
+          <div class="camp-name"></div>
+          <div class="camp-soldiers"></div>
+          <div class="camp-owner"></div>
+          <div class="camp-hero"></div>
+        </div>`;
+      noeud.addEventListener('click', () => surClicCamp(campConf.id));
+      conteneurCarte.appendChild(noeud);
+    }
+
+    noeud.style.left = pos.x + '%';
+    noeud.style.top = pos.y + '%';
+
+    const boite = noeud.querySelector('.camp-box');
+    const classe = classeCamp(donneesCamp);
+    boite.className = 'camp-box ' + classe;
+
+    if (sourceSelectionnee === campConf.id || destinationSelectionnee === campConf.id) {
+      boite.classList.add('selected');
+    }
+
+    noeud.querySelector('.camp-name').textContent = donneesCamp.nom || `Camp ${campConf.id}`;
+    noeud.querySelector('.camp-soldiers').textContent = donneesCamp.nbSoldats ?? '?';
+    noeud.querySelector('.camp-owner').textContent = nomProprietaire(donneesCamp);
+    const heros = herosDansCamp(campConf.id);
+    const moiPresent = heros.includes(etat.joueurs[JOUEUR_ID]?.pseudonyme);
+    const zoneHeros = noeud.querySelector('.camp-hero');
+    zoneHeros.textContent = heros.length ? '⚔ ' + heros.join(', ') : '';
+    if (moiPresent) {
+      zoneHeros.textContent += ' (vous)';
+      zoneHeros.style.fontWeight = 'bold';
+      zoneHeros.style.color = 'var(--accent-gold)';
+    }
+  }
+}
+
+// ============================ ACTIONS / MODES ============================
+function definirMode(mode) {
+  modeActuel = mode;
+  reinitialiserSelection();
+  document.getElementById('btn-mode-soldats').classList.toggle('active', mode === 'soldats');
+  document.getElementById('btn-mode-hero').classList.toggle('active', mode === 'deplacement');
+  document.getElementById('qty-row').style.display = mode === 'soldats' ? 'flex' : 'none';
+  document.getElementById('action-label-src').textContent =
+    mode === 'soldats' ? '1. CAMP SOURCE (votre camp)' : '1. CAMP ACTUEL DU HÉROS';
+  document.getElementById('action-label-dst').textContent =
+    mode === 'soldats' ? '2. CAMP DESTINATION' : '2. CAMP DESTINATION (voisin)';
+  document.getElementById('btn-send').textContent =
+    mode === 'soldats' ? '▶ ENVOYER SOLDATS' : '▶ DÉPLACER HÉROS';
+}
+
+function surClicCamp(idCamp) {
+  const campActuel = etat.camps[idCamp];
+
+  if (!sourceSelectionnee) {
+    // Sélection source
+    if (modeActuel === 'soldats') {
+      const moiDansCamp = Object.values(etat.joueurs).find(
+        j => j.id === JOUEUR_ID && j.campActuel === idCamp
+      );
+      if (!moiDansCamp) {
+        journal(`Vous n'êtes pas dans le Camp ${idCamp}`, 'err');
+        return;
+      }
+    } else {
+      const moi = Object.values(etat.joueurs).find(j => j.id === JOUEUR_ID);
+      if (!moi || moi.campActuel !== idCamp) {
+        journal(`Votre héros n'est pas dans le Camp ${idCamp}`, 'err');
+        return;
+      }
+    }
+
+    sourceSelectionnee = idCamp;
+    const afficheSrc = document.getElementById('src-display');
+    afficheSrc.textContent = `${campActuel ? campActuel.nom : 'Camp ' + idCamp}${modeActuel === 'soldats' ? ' (' + campActuel.nbSoldats + ' soldats)' : ''}`;
+    afficheSrc.className = 'selection-display active';
+
+    if (modeActuel === 'soldats' && campActuel) {
+      const curseur = document.getElementById('qty-slider');
+      curseur.max = campActuel.nbSoldats;
+      curseur.value = Math.min(1, campActuel.nbSoldats);
+      curseur.disabled = false;
+      document.getElementById('qty-val').textContent = curseur.value;
+    }
+    journal(`Source : ${campActuel ? campActuel.nom : idCamp}`, 'info');
+
+  } else if (!destinationSelectionnee) {
+    // Sélection destination
+    if (idCamp === sourceSelectionnee) {
+      reinitialiserSelection();
+      return;
+    }
+    destinationSelectionnee = idCamp;
+    const afficheDst = document.getElementById('dst-display');
+    afficheDst.textContent = campActuel ? campActuel.nom : `Camp ${idCamp}`;
+    afficheDst.className = 'selection-display active';
+    document.getElementById('btn-send').disabled = false;
+    journal(`Destination : ${campActuel ? campActuel.nom : idCamp}`, 'info');
+
+  } else {
+    reinitialiserSelection();
+    surClicCamp(idCamp);
+    return;
+  }
+
+  afficherCarte();
+}
+
+function reinitialiserSelection() {
+  sourceSelectionnee = null;
+  destinationSelectionnee = null;
+  document.getElementById('src-display').textContent = '—';
+  document.getElementById('src-display').className = 'selection-display';
+  document.getElementById('dst-display').textContent = '—';
+  document.getElementById('dst-display').className = 'selection-display';
+  const curseur = document.getElementById('qty-slider');
+  curseur.disabled = true;
+  curseur.value = 1;
+  document.getElementById('qty-val').textContent = '1';
+  document.getElementById('btn-send').disabled = true;
+  afficherCarte();
+}
+
+// Écouteur du curseur
+document.getElementById('qty-slider').addEventListener('input', function() {
+  document.getElementById('qty-val').textContent = this.value;
+});
+
+// Envoi de l'action
+document.getElementById('btn-send').addEventListener('click', () => {
+  if (!sourceSelectionnee || !destinationSelectionnee || !socketWeb || socketWeb.readyState !== WebSocket.OPEN) return;
+
+  let message;
+  if (modeActuel === 'soldats') {
+    const quantite = parseInt(document.getElementById('qty-slider').value);
+    message = {
+      type: 'EnvoyerSoldats',
+      campSourceID: sourceSelectionnee,
+      campDestinationID: destinationSelectionnee,
+      nombreSoldats: quantite
+    };
+    journal(`Envoi : Camp ${sourceSelectionnee} → Camp ${destinationSelectionnee} (${quantite} soldats)`, 'ok');
+  } else {
+    message = {
+      type: 'DeplacerJoueur',
+      campSourceID: sourceSelectionnee,
+      campDestinationID: destinationSelectionnee
+    };
+    journal(`Déplacement héros : Camp ${sourceSelectionnee} → Camp ${destinationSelectionnee}`, 'ok');
+  }
+
+  socketWeb.send(JSON.stringify(message));
+  reinitialiserSelection();
+});
+
+document.getElementById('btn-reset').addEventListener('click', reinitialiserSelection);
+
+// ============================ AFFICHAGE DES JOUEURS ============================
+function afficherJoueurs() {
+  const conteneur = document.getElementById('players-list');
+  conteneur.innerHTML = '';
+  const triés = Object.values(etat.joueurs).sort((a, b) => a.id - b.id);
+  for (const joueur of triés) {
+    const camp = etat.camps[joueur.campActuel];
+    const nomCamp = camp ? camp.nom : (joueur.elimine ? 'ÉLIMINÉ' : '—');
+    const classeEquipe = joueur.equipe === 1 ? 'bleu' : 'rouge';
+    const classeMort = (!joueur.vivant || joueur.elimine) ? ' dead' : '';
+    const estMoi = joueur.id === JOUEUR_ID ? ' ★' : '';
+    const ligne = document.createElement('div');
+    ligne.className = 'player-row';
+    ligne.innerHTML = `
+      <span class="player-name ${classeEquipe}${classeMort}">${joueur.pseudonyme}${estMoi}</span>
+      <span class="player-loc">${nomCamp}</span>
+      <dialog class="death-dialog" ${ (joueur.id === JOUEUR_ID && !joueur.vivant) ? '' : 'hidden'}>
+        <p>Votre héros a été éliminé !</p>
+        <button class="dlg-close">Fermer</button>
+      </dialog>
+    `;
+    conteneur.appendChild(ligne);
+
+    const boiteDialogue = ligne.querySelector('dialog');
+    if (boiteDialogue) {
+      const boutonFermer = boiteDialogue.querySelector('.dlg-close');
+      if (boutonFermer) {
+        boutonFermer.addEventListener('click', () => {
+          try { boiteDialogue.close(); } catch(e) {}
+        });
+      }
+      if (joueur.id === JOUEUR_ID && !joueur.vivant) {
+        try {
+          if (typeof boiteDialogue.showModal === 'function') boiteDialogue.showModal();
+          else boiteDialogue.open = true;
+        } catch(e) {
+          boiteDialogue.setAttribute('open', '');
+        }
+      } else {
+        try { if (boiteDialogue.open) boiteDialogue.close(); } catch(e) { boiteDialogue.removeAttribute('open'); }
+      }
+    }
+  }
+}
+
+// ============================ INITIALISATION ============================
+async function initialiser() {
+  try {
+    const reponse = await fetch('/api/config');
+    journal('Chargement de la configuration…', 'info');
+    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+    const brut = await reponse.json();
+
+    const campsTableau = Array.isArray(brut.camps) ? brut.camps : Object.values(brut.camps || {});
+    const joueursTableau = Array.isArray(brut.joueurs) ? brut.joueurs : Object.values(brut.joueurs || {});
+
+    configuration = {
+      ...brut,
+      camps: campsTableau,
+      joueurs: joueursTableau,
+    };
+
+    const monJoueur = configuration.joueurs.find(j => j.id === JOUEUR_ID);
+    const badge = document.getElementById('player-badge');
+    if (monJoueur && badge) {
+      badge.className = 'player-badge ' + (monJoueur.equipe === 1 ? 'bleu' : 'rouge');
+    }
+
+    document.getElementById('site-info').textContent = `SITE ${configuration.siteID} | JOUEUR ${JOUEUR_ID}`;
+
+    for (const c of configuration.camps) {
+      etat.camps[c.id] = { ...c, proprietaire: c.proprietaire ?? -1 };
+    }
+    for (const j of configuration.joueurs) {
+      etat.joueurs[j.id] = {
+        id: j.id,
+        pseudonyme: j.pseudonyme ?? j.pseudo ?? `Joueur ${j.id}`,
+        equipe: j.equipe,
+        campActuel: j.campActuel,
+        vivant: j.vivant ?? true,
+        elimine: j.elimine ?? false,
+      };
+    }
+
+    afficherCarte();
+    afficherJoueurs();
+    connecterWebSocket();
+    journal('Jeu initialisé', 'ok');
+  } catch (erreur) {
+    journal('Erreur initialisation : ' + erreur.message, 'err');
+    setTimeout(initialiser, 2000);
+  }
+}
+
+initialiser();
