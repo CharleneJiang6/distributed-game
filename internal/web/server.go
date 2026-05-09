@@ -158,6 +158,11 @@ func (s *Server) handleClientAction(msg map[string]interface{}) {
 			Src:  int(msg["campSourceID"].(float64)),
 			Dst:  int(msg["campDestinationID"].(float64)),
 		}
+	case "Snapshot":
+		req = types.ActionRequest{
+			Type: "Snapshot",
+			J_id: s.joueurID,
+		}
 	default:
 		affichage.AffichageW("web", fmt.Sprintf("Action inconnue: %s", actType))
 		return

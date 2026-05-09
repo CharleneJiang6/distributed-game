@@ -1,4 +1,4 @@
-// ============================ CONFIGURATION ============================
+// Positions fixes des camps sur la carte.
 const POSITIONS_CAMPS = {
   1: { x: 10, y: 20 },  3: { x: 88, y: 20 },
   2: { x: 10, y: 75 },  4: { x: 88, y: 75 },
@@ -8,7 +8,7 @@ const POSITIONS_CAMPS = {
   11: { x: 55, y: 75 },
 };
 
-// ============================ ÉTAT ============================
+// État local du client.
 let etat = { camps: {}, joueurs: {}, timestamp: 0 };
 let configuration = null;
 let socketWeb = null;
@@ -17,7 +17,7 @@ let sourceSelectionnee = null;
 let destinationSelectionnee = null;
 let modeActuel = 'soldats'; // 'soldats' ou 'deplacement'
 
-// ============================ JOURNAL ============================
+// Petit journal d'actions pour aider au suivi en jeu.
 function journal(message, type = 'info') {
   const conteneur = document.getElementById('log-list');
   const horaire = new Date().toLocaleTimeString('fr-FR', { hour12: false });
@@ -28,7 +28,7 @@ function journal(message, type = 'info') {
   if (conteneur.children.length > 80) conteneur.lastChild.remove();
 }
 
-// ============================ WEBSOCKET ============================
+// Connexion temps réel avec le serveur.
 function connecterWebSocket() {
   const protocole = location.protocol === 'https:' ? 'wss' : 'ws';
   socketWeb = new WebSocket(`${protocole}://${location.host}/ws`);
@@ -62,7 +62,7 @@ function definirEtatWS(connecte) {
   document.getElementById('ws-status').textContent = connecte ? 'CONNECTÉ' : 'DÉCONNECTÉ';
 }
 
-// ============================ TRAITEMENT DES DONNÉES ============================
+// Fusion des mises à jour reçues depuis le serveur.
 function appliquerMiseAJour(miseAJour) {
   for (const [id, camp] of Object.entries(miseAJour.camps)) {
     etat.camps[id] = camp;
@@ -77,7 +77,7 @@ function appliquerMiseAJour(miseAJour) {
   document.getElementById('timestamp').textContent = `HLG: ${etat.timestamp}`;
 }
 
-// ============================ AFFICHAGE DE LA CARTE ============================
+// Rendu de la carte et des camps.
 function classeCamp(camp) {
   const proprio = camp.proprietaire;
   if (proprio === -1 || proprio === null) return 'neutral';
@@ -103,7 +103,7 @@ function afficherCarte() {
   const conteneurCarte = document.getElementById('game-map');
   const svg = document.getElementById('map-svg');
 
-  // Arêtes
+  // trace chaque liaison une seule fois, même si elle est vue depuis les deux camps.
   const aretesVues = new Set();
   for (const camp of configuration.camps) {
     const pos1 = POSITIONS_CAMPS[camp.id];
@@ -130,7 +130,7 @@ function afficherCarte() {
   svg.setAttribute('viewBox', '0 0 100 100');
   svg.setAttribute('preserveAspectRatio', 'none');
 
-  // Camps
+  // met à jour les tuiles de chaque camp.
   for (const campConf of configuration.camps) {
     const donneesCamp = etat.camps[campConf.id] || campConf;
     const pos = POSITIONS_CAMPS[campConf.id];
@@ -162,6 +162,10 @@ function afficherCarte() {
     if (sourceSelectionnee === campConf.id || destinationSelectionnee === campConf.id) {
       boite.classList.add('selected');
     }
+    snapshotBtn = document.getElementById('snapshot-btn');
+    if (snapshotBtn) {
+      snapshotBtn.addEventListener('click', surSnapshot);
+    }
 
     noeud.querySelector('.camp-name').textContent = donneesCamp.nom || `Camp ${campConf.id}`;
     noeud.querySelector('.camp-soldiers').textContent = donneesCamp.nbSoldats ?? '?';
@@ -178,7 +182,7 @@ function afficherCarte() {
   }
 }
 
-// ============================ ACTIONS / MODES ============================
+// Gestion du mode de jeu et des sélections.
 function definirMode(mode) {
   modeActuel = mode;
   reinitialiserSelection();
@@ -193,11 +197,18 @@ function definirMode(mode) {
     mode === 'soldats' ? '▶ ENVOYER SOLDATS' : '▶ DÉPLACER HÉROS';
 }
 
+function surSnapshot() {
+  if (!socketWeb || socketWeb.readyState !== WebSocket.OPEN) return;
+  socketWeb.send(JSON.stringify({ type: 'Snapshot' }));
+  journal('Demande de snapshot envoyée', 'info');
+}
+
+
 function surClicCamp(idCamp) {
   const campActuel = etat.camps[idCamp];
 
   if (!sourceSelectionnee) {
-    // Sélection source
+    // Premier clic : choisit la source.
     if (modeActuel === 'soldats') {
       const moiDansCamp = Object.values(etat.joueurs).find(
         j => j.id === JOUEUR_ID && j.campActuel === idCamp
@@ -229,7 +240,7 @@ function surClicCamp(idCamp) {
     journal(`Source : ${campActuel ? campActuel.nom : idCamp}`, 'info');
 
   } else if (!destinationSelectionnee) {
-    // Sélection destination
+    // Deuxième clic : choisit la destination.
     if (idCamp === sourceSelectionnee) {
       reinitialiserSelection();
       return;
@@ -265,12 +276,12 @@ function reinitialiserSelection() {
   afficherCarte();
 }
 
-// Écouteur du curseur
+// Le curseur synchronise simplement la quantité affichée.
 document.getElementById('qty-slider').addEventListener('input', function() {
   document.getElementById('qty-val').textContent = this.value;
 });
 
-// Envoi de l'action
+// Envoi de l'ordre au serveur.
 document.getElementById('btn-send').addEventListener('click', () => {
   if (!sourceSelectionnee || !destinationSelectionnee || !socketWeb || socketWeb.readyState !== WebSocket.OPEN) return;
 
@@ -299,7 +310,7 @@ document.getElementById('btn-send').addEventListener('click', () => {
 
 document.getElementById('btn-reset').addEventListener('click', reinitialiserSelection);
 
-// ============================ AFFICHAGE DES JOUEURS ============================
+// Liste des joueurs et de leur position actuelle.
 function afficherJoueurs() {
   const conteneur = document.getElementById('players-list');
   conteneur.innerHTML = '';
@@ -344,7 +355,7 @@ function afficherJoueurs() {
   }
 }
 
-// ============================ INITIALISATION ============================
+// Chargement initial de la configuration, puis ouverture de la WS.
 async function initialiser() {
   try {
     const reponse = await fetch('/api/config');

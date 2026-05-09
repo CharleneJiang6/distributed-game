@@ -77,6 +77,26 @@ header {
 .player-badge.bleu { border-color: var(--accent-blue); color: var(--accent-blue); }
 .player-badge.rouge { border-color: var(--accent-red); color: var(--accent-red); }
 
+.snapshot-btn {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 6px 14px;
+  border: 1px solid var(--accent-green);
+  background: transparent;
+  color: var(--accent-green);
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.snapshot-btn:hover {
+  background: rgba(0,255,136,0.08);
+  box-shadow: 0 0 8px rgba(0,255,136,0.2);
+}
+.snapshot-btn:active {
+  background: rgba(0,255,136,0.15);
+  transform: scale(0.98);
+}
+
 main {
   display: grid;
   grid-template-columns: 1fr 320px;
