@@ -17,9 +17,9 @@ func main() {
 	affichage.Init("site=" + strconv.Itoa(int(*numero)-1))
 
 	// Les 3 canaux qui relient Server ↔ MoteurJeu
-	actionChan := make(chan types.ActionRequest, 50)
-	updateChan := make(chan types.StateUpdate, 50)
-	configReqChan := make(chan types.ConfigRequest, 16)
+	actionChan := make(chan types.ActionRequest, 100)
+	updateChan := make(chan types.StateUpdate, 100)
+	configReqChan := make(chan types.ConfigRequest, 25)
 
 	moteur := jeu.NewMoteurJeu(*numero, *numero, actionChan, updateChan, configReqChan)
 	serveur := web.NewServer(*numero, *port, actionChan, updateChan, configReqChan)
