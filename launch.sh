@@ -16,7 +16,7 @@ nettoyer() {
   killall controleur 2>/dev/null
   killall application 2>/dev/null
 
-  killall tee2>/dev/null
+  killall tee 2>/dev/null
   killall cat 2>/dev/null
 
   \rm -f /tmp/in* /tmp/out*
