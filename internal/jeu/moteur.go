@@ -161,6 +161,11 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 		}
 	case "Snapshot":
 		act = &action.ActionSnapshot{}
+	
+	case "VerifierRespawn":
+		act = &action.ActionVerifierRespawn{
+			JoueurID: req.J_id,
+		}
 	default:
 		affichage.AffichageW("moteur", fmt.Sprintf("Type d'action inconnu: %s", req.Type))
 		return
@@ -247,7 +252,18 @@ func (m *MoteurJeu) respawnAuto() {
 
 		if time.Now().Unix() > joueur.GetTimerRespawn() {
 			// Déclencher respawn via action
-			affichage.AffichageI("moteur", "Respawn du joueur")
+			req := types.ActionRequest{
+				Type: "VerifierRespawn",
+				J_id: m.joueurID,
+			}
+			select {
+			case m.actionChan <- req:
+				affichage.AffichageI("moteur", "Vérification respawn déclenchée")
+			default:
+				affichage.AffichageW("moteur", "Canal actionChan plein, respawn vérification ignorée")
+			}
+
+			// affichage.AffichageI("moteur", "Respawn du joueur")
 		}
 	}
 }
