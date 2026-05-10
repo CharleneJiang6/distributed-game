@@ -167,7 +167,12 @@ func (o *Orchestrateur) attendreAutorisationSC() {
 	for {
 		if o.fileAttente.PeutEntrerSC(o.siteID) {
 			hlg, site := o.fileAttente.ObtenirEstampille(o.siteID)
-			affichage.AffichageS("ctrl", fmt.Sprintf("[file] entrée SC autorisée : %s minimal", FormaterEstampille(hlg, site)))
+			affichage.AffichageS("ctrl",
+				fmt.Sprintf("[file] entrée SC autorisée : %s minimal; \navec tab %s",
+					FormaterEstampille(hlg, site),
+					o.fileAttente.GetTab(),
+				),
+			)
 
 			o.envoyerApp(DebutSC)
 			affichage.AffichageI("ctrl", "envoi [debutSC] à l'app")

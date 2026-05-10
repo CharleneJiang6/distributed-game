@@ -17,10 +17,6 @@ import (
 	"sr05_projet/pkg/controleur"
 )
 
-// Message types are defined centrally in internal/types and reused here.
-
-// ─── MoteurJeu (Game logic + Controller) ───────────────────────────────────────
-
 type MoteurJeu struct {
 	joueurID int
 	siteID   int // 1..4
@@ -64,8 +60,6 @@ func NewMoteurJeu(joueurID, siteID int, actionChan chan types.ActionRequest, upd
 
 	return m
 }
-
-// ─── Démarrage ────────────────────────────────────────────────────────────────
 
 func (m *MoteurJeu) Demarrer() {
 	//affichage.AffichageI("moteur", fmt.Sprintf("Démarrage du moteur"))
@@ -185,6 +179,8 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 
 	act.Executer(etatJeu)
 	affichage.AffichageS("moteur", fmt.Sprintf("Action exécutée: %s", req.Type))
+
+	time.Sleep(8 * time.Second) // Simulation d'attente causé par l'exclusion mutuelle
 
 	// Envoyer au contrôleur
 	m.ecrireControleur(controleur.Update + string(donneesJSON))

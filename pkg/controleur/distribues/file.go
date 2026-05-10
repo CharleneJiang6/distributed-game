@@ -1,5 +1,7 @@
 package distribues
 
+import "fmt"
+
 const (
 	TypeREQ = "REQ" // requête
 	TypeREL = "REL" // libération
@@ -178,4 +180,18 @@ func (f *FileRepartie) CopierEtat() (int, map[int]EntreeFileSnapshot) {
 	}
 
 	return f.horlogeLocale, copie
+}
+
+// String retourne une représentation textuelle de l'entrée de la file pour le débogage.
+func (e EntreeFile) String() string {
+	return fmt.Sprintf("{Type:%s, Date:%d}", e.Type, e.Date)
+}
+
+// GetTab retourne une représentation textuelle de l'état de la file pour le débogage.
+func (f *FileRepartie) GetTab() string {
+	s := ""
+	for siteID, entree := range f.tab {
+		s += fmt.Sprintf("[Site %d: %s] ", siteID, entree.String())
+	}
+	return s
 }
