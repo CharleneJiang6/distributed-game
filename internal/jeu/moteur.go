@@ -161,7 +161,7 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 		}
 	case "Snapshot":
 		act = &action.ActionSnapshot{}
-	
+
 	case "VerifierRespawn":
 		act = &action.ActionVerifierRespawn{
 			JoueurID: req.J_id,
@@ -277,7 +277,7 @@ func (m *MoteurJeu) finirPartieAuto() {
 			for _, j2 := range etatJeu.GetJoueurs() {
 				if j.GetId() != j2.GetId() && j.GetEquipeId() == j2.GetEquipeId() {
 					if j.GetEstElimine() && j2.GetEstElimine() {
-						affichage.AffichageS("moteur", fmt.Sprintf("Fin de partie détectée: équipe %d gagnante", j.GetEquipeId()))
+						affichage.AffichageS("moteur", fmt.Sprintf("Fin de partie détectée: L'équipe %d a été vaincue", j.GetEquipeId()))
 						return
 					}
 				}

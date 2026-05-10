@@ -97,6 +97,41 @@ header {
   transform: scale(0.98);
 }
 
+.load-snapshot-btn {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 6px 14px;
+  border: 1px solid var(--accent-blue);
+  background: transparent;
+  color: var(--accent-blue);
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.load-snapshot-btn:hover {
+  background: rgba(0,212,255,0.08);
+  box-shadow: 0 0 8px rgba(0,212,255,0.2);
+}
+
+.snapshot-file {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 6px 14px;
+  border: 1px solid var(--accent-blue);
+  background: transparent;
+  color: var(--accent-blue);
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.snapshot-file::file-selector-button {
+  background: rgba(0,212,255,0.08);
+  box-shadow: 0 0 8px rgba(0,212,255,0.2);
+  color: white
+}
+
 main {
   display: grid;
   grid-template-columns: 1fr 320px;
@@ -203,6 +238,8 @@ aside {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  height: 100%;
+  min-height: 0;
 }
 
 .panel {
@@ -356,6 +393,7 @@ input[type=range] {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  max-height: 160px;
 }
 
 #log-list {
@@ -377,7 +415,7 @@ input[type=range] {
 .log-entry.err .msg { color: var(--accent-red); }
 .log-entry.info .msg { color: var(--accent-blue); }
 
-dialog.death-dialog {
+dialog.alert-dialog {
   position: fixed;
   top: 50%;
   left: 50%;
@@ -395,9 +433,9 @@ dialog.death-dialog {
   z-index: 9999;
 }
 
-dialog.death-dialog p { margin-bottom: 16px; font-weight: 600; }
-dialog.death-dialog::backdrop { background: rgba(2,6,10,0.6); }
-dialog.death-dialog .dlg-close {
+dialog.alert-dialog p { margin-bottom: 16px; font-weight: 600; }
+dialog.alert-dialog::backdrop { background: rgba(2,6,10,0.6); }
+dialog.alert-dialog .dlg-close {
   display: inline-block;
   padding: 8px 14px;
   border-radius: 6px;
@@ -408,7 +446,7 @@ dialog.death-dialog .dlg-close {
   font-family: var(--font-mono);
   letter-spacing: 1px;
 }
-dialog.death-dialog .dlg-close:hover { background: var(--accent-gold); color: var(--bg); }
+dialog.alert-dialog .dlg-close:hover { background: var(--accent-gold); color: var(--bg); }
 
 footer {
   padding: 8px 24px;

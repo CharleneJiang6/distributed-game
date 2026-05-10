@@ -319,38 +319,49 @@ function afficherJoueurs() {
     const nomCamp = camp ? camp.nom : (joueur.elimine ? 'ÉLIMINÉ' : '—');
     const classeEquipe = joueur.equipe === 1 ? 'bleu' : 'rouge';
     const classeMort = (!joueur.vivant || joueur.elimine) ? ' dead' : '';
+    const moi = etat.joueurs[JOUEUR_ID];
     const estMoi = joueur.id === JOUEUR_ID ? ' ★' : '';
+    const equipeAlliee = Object.values(etat.joueurs).filter(j => j.equipe === moi.equipe);
+    const equipeAdverse = Object.values(etat.joueurs).filter(j => j.equipe !== moi.equipe);
+    const alliesVivants = equipeAlliee.some(j => j.vivant && !j.elimine);
+    const adversairesVivants = equipeAdverse.some(j => j.vivant && !j.elimine);
+
     const ligne = document.createElement('div');
     ligne.className = 'player-row';
     ligne.innerHTML = `
       <span class="player-name ${classeEquipe}${classeMort}">${joueur.pseudonyme}${estMoi}</span>
       <span class="player-loc">${nomCamp}</span>
-      <dialog class="death-dialog" ${ (joueur.id === JOUEUR_ID && !joueur.vivant) ? '' : 'hidden'}>
+      <dialog class="alert-dialog" ${(joueur.id === JOUEUR_ID && !joueur.vivant && alliesVivants) ? '' : 'hidden'}>
         <p>Votre héros a été éliminé !</p>
         <button class="dlg-close">Fermer</button>
       </dialog>
+      <dialog class="alert-dialog" ${(joueur.id === JOUEUR_ID && !alliesVivants) ? '' : 'hidden'}>
+        <p>Vous avez perdu la partie !</p>
+        <button class="dlg-close">Fermer</button>
+      </dialog>
+      <dialog class="alert-dialog" ${(joueur.id === JOUEUR_ID && !adversairesVivants) ? '' : 'hidden'}>
+        <p>Vous avez gagné la partie !</p>
+        <button class="dlg-close">Fermer</button>
+      </dialog>
     `;
+
     conteneur.appendChild(ligne);
 
-    const boiteDialogue = ligne.querySelector('dialog');
-    if (boiteDialogue) {
-      const boutonFermer = boiteDialogue.querySelector('.dlg-close');
-      if (boutonFermer) {
-        boutonFermer.addEventListener('click', () => {
-          try { boiteDialogue.close(); } catch(e) {}
-        });
-      }
-      if (joueur.id === JOUEUR_ID && !joueur.vivant) {
+    // Ouvre le bon dialog parmi les trois.
+    const dialogs = ligne.querySelectorAll('dialog');
+    dialogs.forEach(dlg => {
+      dlg.querySelector('.dlg-close').addEventListener('click', () => {
+        try { dlg.close(); } catch(e) {}
+      });
+      if (!dlg.hasAttribute('hidden')) {
         try {
-          if (typeof boiteDialogue.showModal === 'function') boiteDialogue.showModal();
-          else boiteDialogue.open = true;
+          if (typeof dlg.showModal === 'function') dlg.showModal();
+          else dlg.open = true;
         } catch(e) {
-          boiteDialogue.setAttribute('open', '');
+          dlg.setAttribute('open', '');
         }
-      } else {
-        try { if (boiteDialogue.open) boiteDialogue.close(); } catch(e) { boiteDialogue.removeAttribute('open'); }
       }
-    }
+    });
   }
 }
 
