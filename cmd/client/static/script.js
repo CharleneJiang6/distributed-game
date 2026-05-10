@@ -402,10 +402,70 @@ async function initialiser() {
     afficherJoueurs();
     connecterWebSocket();
     journal('Jeu initialisé', 'ok');
+    initialiserBoutonsSnapshot()
   } catch (erreur) {
     journal('Erreur initialisation : ' + erreur.message, 'err');
     setTimeout(initialiser, 2000);
   }
 }
+
+// ... existing code ...
+
+function initialiserBoutonsSnapshot() {
+  const boutonLoad = document.getElementById('load-snapshot-btn');
+  const inputSnapshot = document.getElementById('snapshot-file');
+
+  if (!boutonLoad || !inputSnapshot) {
+    console.warn('Boutons snapshot introuvables');
+    return;
+  }
+
+  boutonLoad.addEventListener('click', async () => {
+    console.log('CLICK load-snapshot-btn');
+    journal('Clic sur Charger snapshot détecté', 'info');
+
+    if (!socketWeb || socketWeb.readyState !== WebSocket.OPEN) {
+      journal('Chargement snapshot impossible: WebSocket fermée', 'err');
+      return;
+    }
+
+    if (!inputSnapshot.files || inputSnapshot.files.length === 0) {
+      journal('Choisis un fichier snapshot JSON avant de charger.', 'err');
+      return;
+    }
+
+    try {
+      const contenu = await inputSnapshot.files[0].text();
+      const snapshot = JSON.parse(contenu);
+
+      if (!snapshot.etats_locaux || snapshot.etats_locaux.length === 0) {
+        journal('Snapshot invalide: aucun état local trouvé.', 'err');
+        return;
+      }
+
+      const etatJeu = snapshot.etats_locaux[0].etat_jeu;
+      if (!etatJeu || !etatJeu.camps || !etatJeu.joueurs) {
+        journal('Snapshot invalide: état de jeu absent ou incomplet.', 'err');
+        return;
+      }
+
+      console.log('LoadSnapshot envoyé:', {
+        type: 'LoadSnapshot',
+        snapshot: etatJeu
+      });
+
+      socketWeb.send(JSON.stringify({
+        type: 'LoadSnapshot',
+        snapshot: etatJeu
+      }));
+
+      journal('Snapshot envoyé au serveur pour chargement global.', 'ok');
+    } catch (err) {
+      journal(`Erreur chargement snapshot: ${err.message}`, 'err');
+    }
+  });
+}
+
+// ... existing code ...
 
 initialiser();

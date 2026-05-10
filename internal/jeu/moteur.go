@@ -107,12 +107,26 @@ func (m *MoteurJeu) traiterActions() {
 		<-m.debutSCChan
 		affichage.AffichageS("moteur", "debutSC reçu")
 
+		if req.Type == "LoadSnapshot" {
+			if len(req.Snapshot) == 0 {
+				affichage.AffichageW("moteur", "LoadSnapshot sans données")
+				m.ecrireControleur(controleur.FinSC)
+				continue
+			}
+
+			m.ecrireControleur(controleur.LoadSnapshot + string(req.Snapshot))
+			m.ecrireControleur(controleur.FinSC)
+			affichage.AffichageI("moteur", "demande de chargement snapshot envoyée au contrôleur")
+			continue
+		}
+
 		if req.Type == "Snapshot" {
 			m.ecrireControleur(controleur.Snapshot)
 			m.ecrireControleur(controleur.FinSC)
 			affichage.AffichageI("moteur", "finSC envoyé pour snapshot")
 			continue
 		}
+
 		// Exécuter l'action localement
 		m.executerActionLocale(req)
 
@@ -259,6 +273,8 @@ func (m *MoteurJeu) finirPartieAuto() {
 // ─── Lecture de la sortie du contrôleur ────────────────────────────────────────
 func (m *MoteurJeu) traiterSortieController() {
 	scanner := bufio.NewScanner(os.Stdin)
+	scanner.Buffer(make([]byte, 1024), 1024*1024*10)
+
 	for scanner.Scan() {
 		line := scanner.Text()
 		if line == "" {
@@ -278,12 +294,81 @@ func (m *MoteurJeu) traiterSortieController() {
 		case line == controleur.SnapshotStateRequest:
 			m.envoyerEtatSnapshotControleur()
 
+		case strings.HasPrefix(line, controleur.LoadSnapshotState):
+			etatJSON := strings.TrimPrefix(line, controleur.LoadSnapshotState)
+			m.appliquerSnapshotJSON([]byte(etatJSON))
+
 		default:
 			trimmed := strings.TrimSpace(line)
 			if strings.HasPrefix(trimmed, "{") {
 				m.appliquerMessageControle(trimmed)
 			}
 		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		affichage.AffichageE("moteur", fmt.Sprintf("erreur lecture contrôleur: %v", err))
+	}
+}
+
+func (m *MoteurJeu) appliquerSnapshotJSON(donnees []byte) {
+	var config types.ConfigResponse
+	if err := json.Unmarshal(donnees, &config); err != nil {
+		affichage.AffichageE("moteur", fmt.Sprintf("snapshot JSON invalide: %v", err))
+		return
+	}
+
+	camps := make(map[int]*modeles.Camp)
+	for id, campJSON := range config.Camps {
+		nom, _ := campJSON["nom"].(string)
+
+		nbSoldats := intDepuisInterface(campJSON["nbSoldats"])
+		proprietaire := intDepuisInterface(campJSON["proprietaire"])
+
+		voisins := []int{}
+		if voisinsBruts, ok := campJSON["voisins"].([]interface{}); ok {
+			for _, voisin := range voisinsBruts {
+				voisins = append(voisins, intDepuisInterface(voisin))
+			}
+		}
+
+		camps[id] = modeles.NewCamp(id, nom, nbSoldats, voisins, proprietaire)
+	}
+
+	joueurs := make(map[int]*modeles.Joueur)
+	for id, joueurJSON := range config.Joueurs {
+		equipe := intDepuisInterface(joueurJSON["equipe"])
+		campActuel := intDepuisInterface(joueurJSON["campActuel"])
+		vivant, _ := joueurJSON["vivant"].(bool)
+		pseudonyme, _ := joueurJSON["pseudonyme"].(string)
+
+		joueur := modeles.NewJoueur(id, equipe, campActuel, campActuel, vivant, pseudonyme)
+
+		if elimine, ok := joueurJSON["elimine"].(bool); ok {
+			joueur.SetEstElimine(elimine)
+		}
+
+		joueurs[id] = joueur
+	}
+
+	m.etat = etat.NewEtatJeu(camps, joueurs)
+	m.pousserEtat()
+
+	affichage.AffichageS("moteur", "snapshot chargé et état local remplacé")
+}
+
+func intDepuisInterface(v interface{}) int {
+	switch valeur := v.(type) {
+	case int:
+		return valeur
+	case int64:
+		return int(valeur)
+	case float64:
+		return int(valeur)
+	case float32:
+		return int(valeur)
+	default:
+		return 0
 	}
 }
 

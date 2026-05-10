@@ -2,6 +2,7 @@ package controleur
 
 import (
 	"bufio"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -44,6 +45,8 @@ func (o *Orchestrateur) Demarrer() {
 	affichage.AffichageS("ctrl", fmt.Sprintf("Contrôleur démarré"))
 	//Lecture du voisin ou de l'app
 	scanner := bufio.NewScanner(os.Stdin)
+	scanner.Buffer(make([]byte, 1024), 1024*1024*10)
+
 	for scanner.Scan() {
 		msgLu := scanner.Text()
 		if msgLu == "" {
@@ -87,6 +90,10 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 		etatJSON := strings.TrimPrefix(msg, SnapshotState)
 		o.surSnapshotState(etatJSON)
 
+	case strings.HasPrefix(msg, LoadSnapshot):
+		etatJSON := strings.TrimPrefix(msg, LoadSnapshot)
+		o.surLoadSnapshotApp(etatJSON)
+
 	case strings.HasPrefix(msg, Update):
 		msgApp := strings.TrimPrefix(msg, Update)
 		o.surUpdateApp(msgApp)
@@ -94,6 +101,35 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 	default:
 		//affichage.AffichageI("app→ctrl", fmt.Sprintf("Filtre message vers controleur: %s", msg))
 	}
+}
+func (o *Orchestrateur) surLoadSnapshotApp(etatJSON string) {
+	o.envoyerApp(LoadSnapshotState + etatJSON)
+
+	etatEncode := base64.StdEncoding.EncodeToString([]byte(etatJSON))
+
+	msg := FormaterMessage(
+		"type", TypeLOAD_SNAPSHOT,
+		"src", strconv.Itoa(o.siteID),
+		"etat", etatEncode,
+	)
+
+	o.envoyerReseau(msg)
+
+	affichage.AffichageS("ctrl", "chargement snapshot appliqué localement et diffusé")
+}
+
+func (o *Orchestrateur) surLoadSnapshotReseau(m *Message, srcSite int) {
+	etatEncode := m.TrouverValeur("etat")
+
+	donnees, err := base64.StdEncoding.DecodeString(etatEncode)
+	if err != nil {
+		affichage.AffichageE("ctrl", fmt.Sprintf("LOAD_SNAPSHOT invalide: %v", err))
+		return
+	}
+
+	o.envoyerApp(LoadSnapshotState + string(donnees))
+
+	affichage.AffichageS("ctrl", fmt.Sprintf("chargement snapshot reçu du site %d", srcSite))
 }
 
 // surDemandeSC traite une demande de section critique de l'application.
@@ -333,6 +369,9 @@ func (o *Orchestrateur) traiterMessageReseau(m *Message) {
 
 	case TypeSNAPSHOT_PREPOST:
 		o.surPrepostSnapshot(m, srcSite)
+
+	case TypeLOAD_SNAPSHOT:
+		o.surLoadSnapshotReseau(m, srcSite)
 	}
 }
 

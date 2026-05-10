@@ -1,15 +1,18 @@
 package types
 
+import "encoding/json"
+
 // ─── Messages ──────────────────────────────────────────────────────────────────
 
 // ActionRequest représente une action du client
 type ActionRequest struct {
-	Type string
-	Src  int
-	Dst  int
-	Qty  float64
-	Camp int
-	J_id int
+	Type     string
+	Src      int
+	Dst      int
+	Qty      float64
+	Camp     int
+	J_id     int
+	Snapshot json.RawMessage
 }
 
 // StateUpdate représente l'état du jeu à envoyer au client

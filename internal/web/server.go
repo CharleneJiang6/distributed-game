@@ -162,6 +162,24 @@ func (s *Server) handleClientAction(msg map[string]interface{}) {
 		req = types.ActionRequest{
 			Type: "Snapshot",
 		}
+	case "LoadSnapshot":
+		snapshotBrut, ok := msg["snapshot"]
+		if !ok {
+			affichage.AffichageW("web", "LoadSnapshot sans champ snapshot")
+			return
+		}
+
+		donnees, err := json.Marshal(snapshotBrut)
+		if err != nil {
+			affichage.AffichageE("web", fmt.Sprintf("LoadSnapshot invalide: %v", err))
+			return
+		}
+
+		req = types.ActionRequest{
+			Type:     "LoadSnapshot",
+			J_id:     s.joueurID,
+			Snapshot: donnees,
+		}
 	default:
 		affichage.AffichageW("web", fmt.Sprintf("Action inconnue: %s", actType))
 		return
