@@ -22,6 +22,7 @@ type Orchestrateur struct {
 	fileAttente *distribues.FileRepartie // Gestionnaire de la file d'attente répartie
 	enAttenteSC bool                     // Indique si une goroutine attend l'autorisation d'entrée en SC
 	snapshot    *distribues.Snapshot
+	vecteur     *distribues.HorlogeVectorielle
 }
 
 // NouvelOrchestateur crée une nouvelle instance d'orchestrateur.
@@ -36,6 +37,7 @@ func NouvelOrchestateur(siteID, nbSites int) *Orchestrateur {
 		fileAttente: distribues.NouvelleFileRepartie(nbSites),
 		enAttenteSC: false,
 		snapshot:    distribues.NewSnapshot(),
+		vecteur:     distribues.NewHorlogeVectorielle(nbSites),
 	}
 }
 
@@ -209,6 +211,14 @@ func (o *Orchestrateur) surSnapshotState(etatJSON string) {
 }
 
 func (o *Orchestrateur) envoyerEtatSnapshot(etatLocal distribues.EtatLocalSnapshot, bilan int) {
+	o.vecteur.Incrementer(o.siteID)
+
+	vecteurJSON, err := o.vecteur.VersJSON()
+	if err != nil {
+		affichage.AffichageE("ctrl", fmt.Sprintf("erreur sérialisation vecteur état snapshot: %v", err))
+		return
+	}
+
 	donnees, err := json.Marshal(etatLocal)
 	if err != nil {
 		affichage.AffichageE("ctrl", fmt.Sprintf("erreur sérialisation état snapshot: %v", err))
@@ -221,15 +231,26 @@ func (o *Orchestrateur) envoyerEtatSnapshot(etatLocal distribues.EtatLocalSnapsh
 		"src", strconv.Itoa(o.siteID),
 		"bilan", strconv.Itoa(bilan),
 		"etat", string(donnees),
+		"vecteur", vecteurJSON,
 	)
 
 	o.envoyerReseau(msg)
-	affichage.AffichageI("ctrl", fmt.Sprintf("envoi [SNAPSHOT_ETAT] bilan=%d", bilan))
+	affichage.AffichageI("ctrl", fmt.Sprintf("envoi [SNAPSHOT_ETAT] bilan=%d vecteur=%s", bilan, vecteurJSON))
 }
 
 func (o *Orchestrateur) surEtatSnapshot(m *Message, srcSite int) {
 	if !o.snapshot.Initiateur {
 		return
+	}
+
+	if vecteurMsg := m.TrouverValeur("vecteur"); vecteurMsg != "" {
+		vecteurRecu, err := distribues.DepuisJSON(vecteurMsg)
+		if err != nil {
+			affichage.AffichageE("ctrl", fmt.Sprintf("vecteur SNAPSHOT_ETAT invalide: %v", err))
+		} else {
+			o.vecteur.Synchroniser(vecteurRecu)
+			o.vecteur.Incrementer(o.siteID)
+		}
 	}
 
 	bilan, _ := strconv.Atoi(m.TrouverValeur("bilan"))
@@ -259,6 +280,7 @@ func (o *Orchestrateur) construireEtatLocalSnapshot(etatJeuJSON []byte) distribu
 	return distribues.EtatLocalSnapshot{
 		SiteID:     o.siteID,
 		Estampille: horloge,
+		Vecteur:    o.vecteur.Copier().VersMap(),
 		File:       file,
 		EtatJeu:    etatJeuJSON,
 	}
@@ -272,6 +294,14 @@ func (o *Orchestrateur) construireEtatLocalSnapshot(etatJeuJSON []byte) distribu
 func (o *Orchestrateur) surUpdateApp(msgApp string) {
 	affichage.AffichageI("ctrl", "réception [UPDATE] de l'application")
 
+	o.vecteur.Incrementer(o.siteID)
+
+	vecteurJSON, err := o.vecteur.VersJSON()
+	if err != nil {
+		affichage.AffichageE("ctrl", fmt.Sprintf("erreur sérialisation vecteur: %v", err))
+		return
+	}
+
 	estampille := o.fileAttente.ObtenirHorloge()
 
 	msgUpdate := FormaterMessage(
@@ -281,12 +311,13 @@ func (o *Orchestrateur) surUpdateApp(msgApp string) {
 		"src", strconv.Itoa(o.siteID),
 		"color", o.snapshot.Couleur,
 		"snapshot", strconv.Itoa(o.snapshot.ID),
+		"vecteur", vecteurJSON,
 	)
 
 	o.envoyerReseau(msgUpdate)
 	o.snapshot.Bilan += o.nbSites - 1
 
-	affichage.AffichageI("ctrl", "diffusion [UPDATE]")
+	affichage.AffichageI("ctrl", fmt.Sprintf("diffusion [UPDATE] bilan=%d vecteur=%s", o.snapshot.Bilan, vecteurJSON))
 }
 
 // surSnapshot traite une demande de snapshot de l'application.
@@ -295,6 +326,14 @@ func (o *Orchestrateur) surSnapshot() {
 
 	if o.snapshot.EstRouge() {
 		affichage.AffichageW("ctrl", "snapshot déjà en cours ou déjà pris")
+		return
+	}
+
+	o.vecteur.Incrementer(o.siteID)
+
+	vecteurJSON, err := o.vecteur.VersJSON()
+	if err != nil {
+		affichage.AffichageE("ctrl", fmt.Sprintf("erreur sérialisation vecteur snapshot: %v", err))
 		return
 	}
 
@@ -312,16 +351,18 @@ func (o *Orchestrateur) surSnapshot() {
 		"type", TypeSNAPSHOT_START,
 		"snapshot", strconv.Itoa(o.snapshot.ID),
 		"src", strconv.Itoa(o.siteID),
+		"vecteur", vecteurJSON,
 	)
 
 	o.envoyerReseau(msgStart)
 
 	affichage.AffichageI("ctrl", fmt.Sprintf(
-		"snapshot initié id=%d bilan=%d états_attendus=%d messages_attendus=%d",
+		"snapshot initié id=%d bilan=%d états_attendus=%d messages_attendus=%d vecteur=%s",
 		o.snapshot.ID,
 		o.snapshot.Bilan,
 		o.snapshot.NbEtatsAttendus,
 		o.snapshot.NbMsgAttendus,
+		vecteurJSON,
 	))
 }
 
@@ -375,6 +416,18 @@ func (o *Orchestrateur) traiterMessageReseau(m *Message) {
 func (o *Orchestrateur) surSnapshotStart(m *Message, srcSite int) {
 	if o.snapshot.EstRouge() {
 		return
+	}
+
+	if vecteurMsg := m.TrouverValeur("vecteur"); vecteurMsg != "" {
+		vecteurRecu, err := distribues.DepuisJSON(vecteurMsg)
+		if err != nil {
+			affichage.AffichageE("ctrl", fmt.Sprintf("vecteur SNAPSHOT_START invalide: %v", err))
+		} else {
+			o.vecteur.Synchroniser(vecteurRecu)
+			o.vecteur.Incrementer(o.siteID)
+		}
+	} else {
+		o.vecteur.Incrementer(o.siteID)
 	}
 
 	snapshotID, _ := strconv.Atoi(m.TrouverValeur("snapshot"))
@@ -518,6 +571,18 @@ func (o *Orchestrateur) verifierFinSnapshot() {
 // Extrait le message applicatif et le transmet à l'application locale.
 func (o *Orchestrateur) surUPDATE(m *Message, srcSite int) {
 	affichage.AffichageI("ctrl", fmt.Sprintf("réception [UPDATE] du site %d", srcSite))
+
+	if vecteurMsg := m.TrouverValeur("vecteur"); vecteurMsg != "" {
+		vecteurRecu, err := distribues.DepuisJSON(vecteurMsg)
+		if err != nil {
+			affichage.AffichageE("ctrl", fmt.Sprintf("vecteur UPDATE invalide: %v", err))
+		} else {
+			o.vecteur.Synchroniser(vecteurRecu)
+			o.vecteur.Incrementer(o.siteID)
+		}
+	} else {
+		o.vecteur.Incrementer(o.siteID)
+	}
 
 	o.snapshot.Bilan--
 
