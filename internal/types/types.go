@@ -2,8 +2,6 @@ package types
 
 import "encoding/json"
 
-// ─── Messages ──────────────────────────────────────────────────────────────────
-
 // ActionRequest représente une action du client
 type ActionRequest struct {
 	Type     string

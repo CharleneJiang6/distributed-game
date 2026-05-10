@@ -9,7 +9,6 @@ const (
 	TypeREL              = "REL"              // Libération de la section critique
 	TypeACK              = "ACK"              // Accusé de réception
 	TypeUPDATE           = "UPDATE"           // Mise à jour de l'état répliqué
-	TypeMARKER           = "MARKER"           // Marqueur pour snapshot distribué
 	TypeSNAPSHOT_START   = "SNAPSHOT_START"   // Démarrage explicite du snapshot sur l'anneau
 	TypeSNAPSHOT_ETAT    = "SNAPSHOT_ETAT"    // État local envoyé pendant le snapshot
 	TypeSNAPSHOT_PREPOST = "SNAPSHOT_PREPOST" // Message prépost envoyé à l'initiateur

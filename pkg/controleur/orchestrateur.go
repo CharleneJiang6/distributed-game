@@ -102,6 +102,7 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 		//affichage.AffichageI("app→ctrl", fmt.Sprintf("Filtre message vers controleur: %s", msg))
 	}
 }
+
 func (o *Orchestrateur) surLoadSnapshotApp(etatJSON string) {
 	o.envoyerApp(LoadSnapshotState + etatJSON)
 
@@ -289,7 +290,6 @@ func (o *Orchestrateur) surUpdateApp(msgApp string) {
 }
 
 // surSnapshot traite une demande de snapshot de l'application.
-// TODO: Implémenter l'algorithme de Chandy-Lamport avec horloges vectorielles.
 func (o *Orchestrateur) surSnapshot() {
 	affichage.AffichageI("app→ctrl", "[snapshot] demandé")
 
@@ -327,7 +327,7 @@ func (o *Orchestrateur) surSnapshot() {
 
 // traiterMessageReseau traite les messages provenant du réseau.
 // Filtre les messages émis par le site local et délègue le traitement
-// selon le type de message (REQ, ACK, REL, UPDATE, MARKER).
+// selon le type de message (REQ, ACK, REL, UPDATE, SNAPSHOT).
 func (o *Orchestrateur) traiterMessageReseau(m *Message) {
 	srcSiteStr := m.TrouverValeur("src")
 	if srcSiteStr == "" {
@@ -357,9 +357,6 @@ func (o *Orchestrateur) traiterMessageReseau(m *Message) {
 
 	case TypeUPDATE:
 		o.surUPDATE(m, srcSite)
-
-	case TypeMARKER:
-		o.surMARKER(m, srcSite)
 
 	case TypeSNAPSHOT_START:
 		o.surSnapshotStart(m, srcSite)
@@ -546,13 +543,6 @@ func (o *Orchestrateur) surUPDATE(m *Message, srcSite int) {
 
 	o.envoyerApp(msgApp)
 	affichage.AffichageI("ctrl", fmt.Sprintf("envoi [UPDATE] du site %d vers l'app", srcSite))
-}
-
-// surMARKER traite la réception d'un marqueur de snapshot.
-// TODO: Implémenter l'algorithme de Chandy-Lamport.
-func (o *Orchestrateur) surMARKER(m *Message, srcSite int) {
-	snapshotID := m.TrouverValeur("snapshot")
-	affichage.AffichageI("net→ctrl", fmt.Sprintf("[MARKER] site %d : snapshot=%s", srcSite, snapshotID))
 }
 
 // verifierAutorisationSC vérifie si le site peut entrer en section critique
