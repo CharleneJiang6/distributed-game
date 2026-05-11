@@ -1,0 +1,61 @@
+# Binaires compilés
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+sr05_projet
+
+# Tests et coverage
+*.test
+*.out
+coverage.*
+testdata/
+
+# Fichiers objets et temporaires Go
+*.a
+*.o
+*.pyc
+*.[568ao]
+._*
+.nfs.*
+
+# Dossier vendor (si non versionné)
+# vendor/
+
+# Caches et outils Go
+go.work
+go.work.sum
+
+# IDE et éditeurs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Système
+.DS_Store
+Thumbs.db
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Icon?
+redirect
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environnement local
+.env
+.env.local
+.env.*.local
+
+# Build et distribution
+/bin/
+/dist/
+/target/
+/go/
