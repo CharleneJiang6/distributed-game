@@ -118,6 +118,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	// Boucle de lecture des messages du client
 	for {
 		var msg map[string]interface{}
+		// Lit un message JSON du client via la connexion WebSocket
 		if err := conn.ReadJSON(&msg); err != nil {
 			break
 		}

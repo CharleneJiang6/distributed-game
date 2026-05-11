@@ -27,7 +27,7 @@ type MoteurJeu struct {
 	configReqChan chan types.ConfigRequest
 
 	// État du jeu
-	etat interface{} // *etat.EtatJeu (type réel du package internal/jeu/etat)
+	etat interface{} // plus générique que *etat.EtatJeu
 
 	debutSCChan chan struct{}
 }
@@ -62,9 +62,7 @@ func NewMoteurJeu(joueurID, siteID int, actionChan chan types.ActionRequest, upd
 }
 
 func (m *MoteurJeu) Demarrer() {
-	//affichage.AffichageI("moteur", fmt.Sprintf("Démarrage du moteur"))
-
-	// Goroutine qui lit la sortie du contrôleur
+	// Lance les boucles de traitement du moteur.
 	go m.traiterSortieController()
 
 	// Goroutine qui traite les actions du client (avec SC)
@@ -97,7 +95,8 @@ func (m *MoteurJeu) traiterActions() {
 		m.ecrireControleur(controleur.DemandeSC)
 		affichage.AffichageI("moteur", "Attente debutSC...")
 
-		// Attendre l'autorisation
+		// Attend le signal du contrôleur avant de toucher à l'état partagé.
+		// Le channel sert ici de verrou logique entre le moteur et le contrôleur.
 		<-m.debutSCChan
 		affichage.AffichageS("moteur", "debutSC reçu")
 
@@ -108,6 +107,7 @@ func (m *MoteurJeu) traiterActions() {
 				continue
 			}
 
+			// Le snapshot brut est transmis tel quel au contrôleur.
 			m.ecrireControleur(controleur.LoadSnapshot + string(req.Snapshot))
 			m.ecrireControleur(controleur.FinSC)
 			affichage.AffichageI("moteur", "demande de chargement snapshot envoyée au contrôleur")
@@ -115,6 +115,7 @@ func (m *MoteurJeu) traiterActions() {
 		}
 
 		if req.Type == "Snapshot" {
+			// Demande un instantané de l'état courant au contrôleur.
 			m.ecrireControleur(controleur.Snapshot)
 			m.ecrireControleur(controleur.FinSC)
 			affichage.AffichageI("moteur", "finSC envoyé pour snapshot")
@@ -170,7 +171,7 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 		return
 	}
 
-	// Sérialiser pour le réseau
+	// Sérialise l'action pour la diffusion réseau.
 	donneesJSON, err := action.TraiterAction(act, etatJeu)
 	if err != nil {
 		affichage.AffichageE("moteur", fmt.Sprintf("Sérialisation échouée: %v", err))
@@ -180,9 +181,10 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 	act.Executer(etatJeu)
 	affichage.AffichageS("moteur", fmt.Sprintf("Action exécutée: %s", req.Type))
 
-	time.Sleep(time.Second) // Simulation d'attente causé par l'exclusion mutuelle
+	// Simule le délai lié à l'exclusion mutuelle.
+	time.Sleep(time.Second)
 
-	// Envoyer au contrôleur
+	// Transmet le résultat au contrôleur.
 	m.ecrireControleur(controleur.Update + string(donneesJSON))
 
 	// Envoyer l'état mis à jour au client
@@ -224,6 +226,7 @@ func (m *MoteurJeu) genererSoldatsAuto() {
 				Camp: campApparition,
 				Qty:  float64(campsPossedes),
 			}
+			// Le send non bloquant évite de ralentir la boucle si le moteur est occupé.
 			select {
 			case m.actionChan <- req:
 				affichage.AffichageI("moteur", fmt.Sprintf("Génération auto: +%d soldats", campsPossedes))
@@ -252,6 +255,7 @@ func (m *MoteurJeu) respawnAuto() {
 				Type: "VerifierRespawn",
 				J_id: m.joueurID,
 			}
+			// Même logique ici : si la file est pleine, on ne bloque pas la boucle.
 			select {
 			case m.actionChan <- req:
 				affichage.AffichageI("moteur", "Vérification respawn déclenchée")
@@ -269,6 +273,7 @@ func (m *MoteurJeu) finirPartieAuto() {
 	defer ticker.Stop()
 	etatJeu := m.etat.(*etat.EtatJeu)
 	for range ticker.C {
+		// Vérifie régulièrement si une équipe entière a été éliminée.
 		for _, j := range etatJeu.GetJoueurs() {
 			for _, j2 := range etatJeu.GetJoueurs() {
 				if j.GetId() != j2.GetId() && j.GetEquipeId() == j2.GetEquipeId() {
@@ -293,10 +298,10 @@ func (m *MoteurJeu) traiterSortieController() {
 			continue
 		}
 
-		//affichage.AffichageI("moteur", fmt.Sprintf("Ligne du contrôleur: %s", line))
-
+		// Le contrôleur envoie plusieurs types de lignes ; on les route ici.
 		switch {
 		case line == controleur.DebutSC:
+			// Réveille le moteur qui attendait l'autorisation d'entrer en SC.
 			select {
 			case m.debutSCChan <- struct{}{}:
 			default:
@@ -304,13 +309,16 @@ func (m *MoteurJeu) traiterSortieController() {
 			}
 
 		case line == controleur.SnapshotStateRequest:
+			// Le contrôleur demande l'état courant pour le snapshot local.
 			m.envoyerEtatSnapshotControleur()
 
 		case strings.HasPrefix(line, controleur.LoadSnapshotState):
+			// Le contrôleur transmet un état complet à recharger.
 			etatJSON := strings.TrimPrefix(line, controleur.LoadSnapshotState)
 			m.appliquerSnapshotJSON([]byte(etatJSON))
 
 		default:
+			// Les messages JSON bruts correspondent aux actions distantes.
 			trimmed := strings.TrimSpace(line)
 			if strings.HasPrefix(trimmed, "{") {
 				m.appliquerMessageControle(trimmed)
@@ -451,6 +459,7 @@ func (m *MoteurJeu) pousserEtat() {
 		Timestamp: int(time.Now().UnixMilli()),
 	}
 
+	// Évite de bloquer si le client n'est plus en mesure de recevoir.
 	select {
 	case m.updateChan <- update:
 		affichage.AffichageI("moteur", "État poussé aux clients")
@@ -505,6 +514,7 @@ func (m *MoteurJeu) construireConfig() types.ConfigResponse {
 func (m *MoteurJeu) traiterRequetesConfig() {
 	for req := range m.configReqChan {
 		config := m.construireConfig()
+		// Répond via le channel fourni par le serveur, sans bloquer si le client est parti.
 		select {
 		case req.ResponseChan <- config:
 			affichage.AffichageI("moteur", "Config envoyée au serveur")
