@@ -70,7 +70,6 @@ SR05_PROJET/
 │       ├── message.go    # Définition des messages
 │       └── orchestrateur.go # Logique du contrôleur et de la communication réseau
 │
-├── Test/                 # Dossier de tests
 ├── .gitignore
 ├── go.mod                # Gestion des dépendances Go
 ├── go.sum
