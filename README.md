@@ -112,6 +112,7 @@ Accédez à `http://localhost:PORT` pour voir le dashboard du joueur. (Ports : 8
 Le fonctionnement du jeu repose sur une architecture réseau : serveur <-> application(moteur) <-> contrôleur. Ce schéma est répété 4 fois (1 fois par joueur) relié par les contrôleur formant un anneau.
 
 Ci-dessous une représentation du réseau:
+```mermaid
 ---
 config:
   layout: fixed
@@ -165,7 +166,7 @@ flowchart TB
     classDef serveur fill:#3b82f6,stroke:#1d4ed8,color:white,rx:5,ry:5
     classDef app fill:#10b981,stroke:#047857,color:white,rx:20,ry:20
     classDef controleur fill:#ef4444,stroke:#b91c1c,color:white,shape:hexagon
-
+```
 ## Synchronisation
 
 ### L'Horloge Logique de Lamport :
