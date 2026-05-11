@@ -1,27 +1,27 @@
 # SR05 - Jeu Stratégique Distribué
 
-Un jeu stratégique multi-joueurs en temps réel avec synchronisation distribuée utilisant un algorithme de section critique pour garantir la cohérence d'état entre plusieurs nœuds.
+Un jeu stratégique multi-joueurs en temps réel avec synchronisation distribuée utilisant un algorithme de file d'attente répartie avec estampille pour garantir la cohérence d'état entre plusieurs nœuds.
 
 ## Description
 
-Ce projet implémente un jeu de stratégie où les joueurs contrôlent des camps et des armées. Le système est distribué sur plusieurs sites, avec une synchronisation garantie via un contrôleur distribué gérant les sections critiques. Les actions des joueurs sont coordonnées pour maintenir la cohérence de l'état du jeu.
+Ce projet implémente un jeu de stratégie où les joueurs contrôlent des camps et des armées. Le système est distribué sur plusieurs sites, avec une synchronisation garantie via un contrôleur distribué gérant les sections critiques.
 
-## 🎯 But du Jeu
+## But du Jeu
 
 Ce jeu de stratégie en temps réel (RTS) disputé en équipe (**2 contre 2**) a pour objectif final: la **domination totale** de la carte et l'**élimination définitive** de l'équipe adverse.
 
 * **Les Alliances :** Les 4 joueurs sont répartis en deux factions rivales : l'équipe **Bleue** (Joueurs 1 et 2) et l'équipe **Rouge** (Joueurs 3 et 4). Une coopération entre alliés doit être mise en place afin que les attaques et les défenses soient parfaitement coordonnées.
-* **Le Contrôle du Territoire :** L'économie du jeu est basée sur la conquête. L'influence de chaque équipe doit être étendue par la capture de camps neutres ou ennemis. Plus le nombre de camps contrôlés est grand, plus la capacité de production passive de soldats est augmentée.
+* **Le Contrôle du Territoire :** L'économie du jeu est basée sur la conquête. L'influence de chaque équipe doit être étendue par la capture de camps neutres ou ennemis. Plus le nombre de camps contrôlés est grand, plus la capacité de production de soldats est augmentée.
 * **La Condition de Victoire :** La partie ne peut être remportée par la simple élimination répétée des Héros ennemis, ces derniers étant automatiquement ressuscités après un délai de 10 secondes. La victoire n'est obtenue que lorsque la totalité des camps de l'équipe adverse a été capturée ainsi que des bases d'apparition, ce qui prive leurs Héros de tout point de réapparition. Une fois les adversaires sans base, leur élimination est définitive.
 
-### ⚔️ Mécaniques de Jeu et Combats
+### Mécaniques de Jeu et Combats
 
-Le système de jeu distingue deux types d'actions offensives : le transfert de bataillons (soldats) et le déplacement physique d'un Héros. La résolution des conflits est basée sur la comparaison des forces sur le site. **Il est à noter qu'un Héros possède une valeur de combat fixe de 1.5**, qu'il soit en position d'attaque ou de défense. Lorsqu'un camp est défendu par un Héros, cette valeur de 1.5 est additionnée au nombre de soldats présents pour déterminer la force de défense totale.
+Le système de jeu distingue deux types d'actions offensives : le transfert de bataillons (soldats) et le déplacement physique d'un Héros. La résolution des conflits est basée sur la comparaison des forces sur le site. **un Héros possède une valeur de combat fixe de 1.5**, qu'il soit en position d'attaque ou de défense. Lorsqu'un camp est défendu par un Héros, cette valeur de 1.5 est additionnée au nombre de soldats présents pour déterminer la force de défense totale.
 
 #### 1. Attaque par un bataillon de Soldats
 * **Vers un camp allié (Renfort) :** Les soldats transférés sont simplement ajoutés à la garnison existante.
 * **Vers un camp ennemi ou neutre :** Les forces sont comparées.
-  * **Victoire de l'attaquant** *(Force Attaquant > Force Défenseur + 1)* : Le camp est capturé par l'attaquant. Le camp conquis est alors occupé par les soldats survivants (calculés par la différence : `Force Attaquant - Force Défenseur`). Si un Héros ennemi participait à la défense du camp, **celui-ci est tué lors de l'assaut**.
+  * **Victoire de l'attaquant** : Le camp est capturé par l'attaquant. Le camp conquis est alors occupé par les soldats survivants (calculés par la différence : `Force Attaquant - Force Défenseur`). Si un Héros ennemi participait à la défense du camp, **celui-ci est tué lors de l'assaut**.
   * **Défaite ou Match Nul** : L'assaut est repoussé et le bataillon attaquant est entièrement anéanti. En contrepartie, des pertes équivalentes à la force de l'attaque sont infligées à la garnison de défense. Si les dégâts subis par la défense sont supérieurs au nombre de simples soldats, le Héros en défense peut également être tué.
 
 #### 2. Attaque par le Héros (Déplacement)
@@ -33,35 +33,49 @@ Le système de jeu distingue deux types d'actions offensives : le transfert de b
 #### 3. Mort et Réapparition (Respawn)
 * **Pénalité de mort :** Lorsqu'un Héros est tué (que ce soit lors d'une attaque ou d'une défense), il est temporairement retiré de la carte pour une durée de **10 secondes**.
 * **Respawn :** À l'issue de ce délai, le Héros est automatiquement ressuscité sur un autre camp contrôlé par son équipe.
-* **💀 Élimination définitive :** Si un Héros meurt et qu'**aucun camp de réapparition allié** n'est disponible pour son respawn (l'équipe ne contrôle plus aucun territoire), le joueur est définitivement éliminé de la partie.
+* **Élimination :** Si un Héros meurt et qu'**aucun camp de réapparition allié** n'est disponible pour son respawn (l'équipe ne contrôle plus aucun territoire), le joueur est éliminé de la partie.
 
 ## Caractéristiques principales
 
-- **Contrôle distribué** : Algorithme de section critique pour synchroniser les 4 sites
-- **Actions en temps réel** : Envoi de soldats, déplacement de héros, génération automatique
-- **Interface Web** : Dashboard WebSocket pour chaque joueur avec synchronisation automatique
-- **Communication TCP** : Propagation des mises à jour entre pairs
-- **Génération automatique** : Les soldats se génèrent automatiquement (quantité = nombre de camps possédés par l'équipe)
-
+- **Contrôle distribué** : Algorithme de la file d'attente répartie pour synchroniser les 4 sites, utilisant des estampilles (Lamport)
+- **Actions en temps réel** : Envoi de soldats, déplacement de héros, génération automatique, respawn, fin de jeu
+- **Interface Web** : Dashboard WebSocket pour chaque joueur
+- **Communication via Stdin/Stdout** : Propagation des mises à jour entre contrôleurs; et contrôleur et application
+- **Snapshot** : Algorithme de calcul d'instantanné pour la prise de Snapshot. La vérification est gérée par l'implémentation d'horloges vectorielles
 ## Architecture
 
 ```
-cmd/
-├── controleur/       # Orchestrateur de section critique (0-based)
-├── entree_jeu/       # Point d'entrée initial
-└── web/              # Serveur web avec WebSocket (1-based)
-
-internal/
-├── jeu/
-│   ├── action/       # Logique des actions (EnvoyerSoldats, DeplacerJoueur, GenererSoldats)
-│   ├── etat/         # État global du jeu
-│   └── modeles/      # Entités (Camp, Joueur, MiseAJour)
-├── constantes/       # Configuration initiale des camps et joueurs
-└── affichage/        # Logging colorisé
-
-pkg/
-├── affichage/        # Utilities de display
-└── controleur/       # Interfaces de communication avec le contrôleur distribué
+SR05_PROJET/
+├── cmd/ #Démarrage des éléments
+│   ├── application/      # Point d'entrée initial 
+│   ├── client/           # Interface client web (fichiers statiques JS/CSS et index.html)
+│   └── controleur/       # Orchestrateur de section critique et Lamport
+│
+├── internal/ #Définition de l'applicatif et web
+│   ├── constantes/       # Configuration initiale des camps et joueurs (carte.go, constante.go)
+│   ├── jeu/
+│   │   ├── action/       # Logique des actions (action.go, traiter.go)
+│   │   ├── etat/         # État global du jeu (etat.go)
+│   │   ├── modeles/      # Entités : Camp, Joueur, Maj (camp.go, joueur.go, maj.go)
+│   │   └── moteur.go     # Moteur central du jeu
+│   ├── types/            # Définition des types partagés (types.go)
+│   ├── web/              # Serveur web avec WebSocket (déplacé de cmd/ vers internal/)
+│   └── structures.go     # Structures de données internes pour le web
+│
+├── pkg/
+│   ├── affichage/        # Utilitaires pour l'affichage cmd (terminal.go)
+│   └── controleur/       # Définition du controleur
+│       ├── distribues/   # Algorithmes distribués (file.go, snapshot.go, vecteur.go)
+│       ├── config.go     # Constantes de standardisation
+│       ├── message.go    # Définition des messages
+│       └── orchestrateur.go # Logique du contrôleur et de la communication réseau
+│
+├── Test/                 # Dossier de tests
+├── .gitignore
+├── go.mod                # Gestion des dépendances Go
+├── go.sum
+├── launch.sh             # Script de lancement
+└── README.md
 ```
 
 ## Installation
@@ -90,36 +104,169 @@ Accédez à `http://localhost:PORT` pour voir le dashboard du joueur. (Ports : 8
 **Actions disponibles:**
 - **EnvoyerSoldats** : Envoyer des soldats d'un camp à un camp voisin
 - **DeplacerJoueur** : Déplacer le héros vers un camp voisin
-- **GenererSoldats** : Généré automatiquement toutes les 5 secondes (nombre = camps possédés)
+- **GenererSoldats** : Génére automatiquement toutes les 5 secondes (nombre = camps possédés)
+- **VerifierRespawn** : Verifie la possibilité de réappariton d'un joueur (automatiquement)
 
-## Architecture de Synchronisation
+## Réseau
 
-### Section Critique (SC)
+Le fonctionnement du jeu repose sur une architecture réseau : serveur <-> application(moteur) <-> contrôleur. Ce schéma est répété 4 fois (1 fois par joueur) relié par les contrôleur formant un anneau.
 
-1. **Demande SC** : Le serveur demande l'autorisation au contrôleur
+Ci-dessous une représentation du réseau:
+---
+config:
+  layout: fixed
+---
+flowchart TB
+ subgraph subGraph0["Site 1"]
+        A1("App 1 : Moteur")
+        S1["Serveur Web 1"]
+        C1{"Contrôleur 1"}
+  end
+ subgraph subGraph1["Site 2"]
+        A2("App 2 : Moteur")
+        S2["Serveur Web 2"]
+        C2{"Contrôleur 2"}
+  end
+ subgraph subGraph2["Site 4"]
+        A4("App 4 : Moteur")
+        S4["Serveur Web 4"]
+        C4{"Contrôleur 4"}
+  end
+ subgraph subGraph3["Site 3"]
+        A3("App 3 : Moteur")
+        S3["Serveur Web 3"]
+        C3{"Contrôleur 3"}
+  end
+    S1 <----> A1
+    A1 <----> C1
+    S2 <----> A2
+    A2 <----> C2
+    S4 <----> A4
+    A4 <----> C4
+    S3 <----> A3
+    A3 <----> C3
+    C1 == Stdin/out =====> C2
+    C2 == Stdin/out =====> C3
+    C3 == Stdin/out =====> C4
+    C4 == Stdin/out =====> C1
+
+     A1:::app
+     S1:::serveur
+     C1:::controleur
+     A2:::app
+     S2:::serveur
+     C2:::controleur
+     A4:::app
+     S4:::serveur
+     C4:::controleur
+     A3:::app
+     S3:::serveur
+     C3:::controleur
+    classDef serveur fill:#3b82f6,stroke:#1d4ed8,color:white,rx:5,ry:5
+    classDef app fill:#10b981,stroke:#047857,color:white,rx:20,ry:20
+    classDef controleur fill:#ef4444,stroke:#b91c1c,color:white,shape:hexagon
+
+## Synchronisation
+
+### L'Horloge Logique de Lamport :
+- Chaque site possède un simple compteur (un entier).
+- À chaque événement interne, le compteur fait +1.
+- À la réception d'un message d'un autre site, le site met à jour son horloge locale : Horloge = max(Horloge_Locale, Horloge_Reçue) + 1.
+### L'Estampille:
+Elle est représentée par un tuple : (Date, SiteID). Le SiteID sert en cas d'égalité parfaite. Si deux sites font une action exactement à la même milliseconde logique, le site avec l'ID le plus petit gagne la priorité. Cela empêche tout interblocage.
+
+### Section Critique
+1. **Demande SC** : L'application demande l'autorisation au contrôleur s'il veut réaliser une action
 2. **Exécution** : Une fois autorisé, une seule action est exécutée localement
 3. **Propagation** : L'action est encodée et envoyée aux autres sites
 4. **Libération** : Après finSC, le contrôleur peut autoriser le site suivant
 
 ### Communication Inter-sites
 
-- **Ports TCP** : 9001-9004 (un par site)
-- **Format** : Messages sérialisés en JSON avec URL encoding
-- **Synchronisation WebSocket** : Les mises à jour d'état sont notifiées une fois par SC validée
+**Websocket, Stdin-Stdout et Channel** :  
+1. Traduction des actions du client envoyé par la websocket en messages transmis via des channels au moteur de jeu.
+2.  Serialisation en format JSON et transmission au controleur via les entrées-sorties standards (Stdin & Stdout).
+3. Reception par le contrôleur et traitement
+4. Transmission de messages aux autres contrôleurs et à l'application via les entrées-sorties standards
+5.  Traitement par l'application et actualisation du front-end (Websocket)
 
 ## Flux des Actions
 
-```
-Client WebSocket
-    ↓
-handleActionFromClient → actionReqChan
-    ↓
-processActions (goroutine unique)
-    ├─ Demande SC au contrôleur
-    ├─ Exécution locale
-    ├─ Broadcast aux peers
-    └─ pushState → Tous les clients WebSocket
-```
+### Types de Messages :
+
+#### Message UI/Serveur-Application :
+JSON pur echangé via Websocket qui traduit les actions utilisateur (interaction UI; action reçue).
+
+**Navigateur -> Serveur via Websocket**
+
+- requêtes de type ```ActionRequest``` contenant les clics du joueur en JSON :``` {"type": "EnvoyerSoldats", "campSourceID": 1, "campDestinationID": 2, "nombreSoldats": 10}```
+
+**Serveur -> Navigateur via Websocket**
+
+- Objet ```StateUpdate``` : JSON contenant l'état absolu de tous les camps (qui les possède, combien de soldats) et de tous les joueurs (vivants, morts, position), poussé très régulièrement pour rafraîchir l'écran.
+
+**Serveur -> Moteur(Application) via channel**
+- Objet ```ActionRequest```
+
+**Moteur(Application) -> Serveur via channel**
+- Objet ```StateUpdate```
+
+#### Messages Application-Contrôleur :
+Chaine de caractère pouvant contenir un JSON formaté envoyé/reçu par les entrées-sorties standards.
+
+**types de messages Application -> Contrôleur :**
+
+-   ```demandeSC``` : Le moteur veut faire une action, il demande la permission au réseau.
+
+-   ```finSC``` : Le moteur a fini son action, il rend la permission.
+
+-   ```snapshot``` : Le moteur demande de lancer une sauvegarde globale.
+
+-   ```update:{JSON...}``` : Le moteur donne au contrôleur une **action** (ex: un déplacement) à diffuser au reste du réseau.
+
+-   ```snapshotState:{JSON...}``` : Le moteur livre l'état actuel de sa carte (joueurs, camps) au contrôleur pour la sauvegarde.
+
+-   ```loadSnapshot:{JSON...}``` : Le moteur demande de charger une sauvegarde précise.
+
+**Action:**  
+Objets JSON sérialisés (encapsulés dans le champ ```Donnees``` de la structure ```MiseAJour```, elle-même transportée dans le ```msg``` d'un message réseau ```UPDATE```).
+
+\
+Exemple de message :
+
+```update:{"Type":"EnvoyerSoldats","Donnees":"eyJqX2lkIjox...="}```
+
+\
+**types de messages Contrôleur -> Application :**
+
+-   ```debutSC``` : Le contrôleur autorise le moteur à exécuter son **action**.
+
+-   ```snapshotStateRequest``` : Le contrôleur ordonne au moteur de geler son état et de lui envoyer l'état actuel (déclenche l'envoi de snapshotState:).
+
+-   ```loadSnapshotState:{JSON...}``` : Le contrôleur ordonne au moteur d'écraser son état actuel avec la sauvegarde fournie.
+
+
+
+
+#### Messages Contôleur-Contrôleur :
+
+Chaîne de caractères structurée avec des paires clé/valeur séparées par des ```;``` et ```=``` .
+
+-   Exemple : ```,=type=REQ;=hlg=42;=src=1```
+
+
+        ,=type=UPDATE;=msg={"Type":"EnvoyerSoldats","Donnees":"eyJq..."};=hlg=42;=src=1...
+
+**types de messages :**
+
+-   ``` REQ, ACK, REL```  : Messages de l'algorithme de Lamport pour demander l'accès (REQ), accuser réception (``` ACK``` ) ou libérer (``` REL``` ) la Section Critique (``` SC``` ).
+
+-   ``` UPDATE```  : Transporte une mise à jour de l'état du jeu (le message contient un champ msg avec du JSON imbriqué).
+
+-   ``` SNAPSHOT_START, SNAPSHOT_ETAT, SNAPSHOT_PREPOST ``` : Messages pour initier une sauvegarde globale via un algorithme de calculs d'instantané, envoyer l'état d'un site, ou rattraper les messages prepost pendant la capture. La vérification de l'etat des snapshots repose sur l'utilisation d'Horloge Vectorielles.
+
+- ``` LOAD_SNAPSHOT```  : Ordonne à tous les contrôleurs de distribuer un état sauvegardé.
+
 
 
 
@@ -131,8 +278,8 @@ Les logs colorisés sont affichés avec le préfixe `[MODULE]` :
 - `! ` : Warning
 - `✗ ` : Erreur
 
-## Statut
-
-🚀 En développement - Système de réapparition des héros
-🚀 En développement - Fin de jeu 
-
+## Auteurs
+Charlène Jiang
+Cariou Baptiste
+Perdereau Tom 
+D'Alessio Leonardoken
