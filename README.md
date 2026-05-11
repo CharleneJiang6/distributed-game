@@ -99,6 +99,12 @@ go get github.com/gorilla/websocket
 
 Accédez à `http://localhost:PORT` pour voir le dashboard du joueur (ports : 8081-8084).
 
+Organisation du client Web sous forme de page HTML CSS JS. 
+Le javascript permet de récupérer les actions effectuées par l'utilisateur pour les encoder en action gérables par l'application. Il permet aussi de gérer l'affichage dynamique, ainsi que les messages de morts, de victoire et de défaite.
+
+Récupération du début de partie et des actions effectués via des messages au format JSON via la websocket.
+Envoie d'actions à l'application au format JSON via la websocket.
+
 **Actions disponibles:**
 - **EnvoyerSoldats** : Envoyer des soldats d'un camp à un camp voisin
 - **DeplacerJoueur** : Déplacer le héros vers un camp voisin
