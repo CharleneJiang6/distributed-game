@@ -1,4 +1,4 @@
-# SR05 - Jeu Stratégique Distribué
+# SR05 - Jeu de Stratégie Distribué
 
 Un jeu stratégique multi-joueurs en temps réel avec synchronisation distribuée utilisant un algorithme de file d'attente répartie avec estampille pour garantir la cohérence d'état entre plusieurs nœuds.
 
@@ -59,8 +59,7 @@ SR05_PROJET/
 │   │   ├── modeles/      # Entités : Camp, Joueur, Maj (camp.go, joueur.go, maj.go)
 │   │   └── moteur.go     # Moteur central du jeu
 │   ├── types/            # Définition des types partagés (types.go)
-│   ├── web/              # Serveur web avec WebSocket (déplacé de cmd/ vers internal/)
-│   └── structures.go     # Structures de données internes pour le web
+│   └── web/              # Serveur web avec WebSocket (déplacé de cmd/ vers internal/)
 │
 ├── pkg/
 │   ├── affichage/        # Utilitaires pour l'affichage cmd (terminal.go)
@@ -98,7 +97,7 @@ go get github.com/gorilla/websocket
 
 ### Interface Web
 
-Accédez à `http://localhost:PORT` pour voir le dashboard du joueur. (Ports : 8081-8084)
+Accédez à `http://localhost:PORT` pour voir le dashboard du joueur (ports : 8081-8084).
 
 **Actions disponibles:**
 - **EnvoyerSoldats** : Envoyer des soldats d'un camp à un camp voisin
@@ -372,7 +371,7 @@ Les logs colorisés sont affichés avec le préfixe `[MODULE]` :
 - `✗ ` : Erreur
 
 ## Auteurs
-Charlène Jiang
-Cariou Baptiste
-Perdereau Tom 
-D'Alessio Leonardoken
+* Charlène Jiang
+* Cariou Baptiste
+* Perdereau Tom 
+* D'Alessio Leonardoken
