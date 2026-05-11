@@ -27,7 +27,7 @@ type MoteurJeu struct {
 	configReqChan chan types.ConfigRequest
 
 	// État du jeu
-	etat interface{} // *etat.EtatJeu (type réel du package internal/jeu/etat)
+	etat interface{} // *etat.EtatJeu 
 
 	debutSCChan chan struct{}
 }
@@ -87,7 +87,7 @@ func (m *MoteurJeu) Demarrer() {
 	affichage.AffichageS("moteur", "Moteur démarré et en attente d'actions")
 }
 
-// ─── Traitement des actions du client ──────────────────────────────────────────
+// Traitement des actions du client
 
 func (m *MoteurJeu) traiterActions() {
 	for req := range m.actionChan {
@@ -189,10 +189,10 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 	m.pousserEtat()
 }
 
-// ─── Génération automatique ────────────────────────────────────────────────────
+// Génération automatique
 
 func (m *MoteurJeu) genererSoldatsAuto() {
-	ticker := time.NewTicker(5 * time.Second)
+	ticker := time.NewTicker(5 * time.Second) //intervalle de génération de soldats
 	defer ticker.Stop()
 
 	for range ticker.C {
@@ -234,8 +234,9 @@ func (m *MoteurJeu) genererSoldatsAuto() {
 	}
 }
 
+// Respawn automatique
 func (m *MoteurJeu) respawnAuto() {
-	ticker := time.NewTicker(1 * time.Second)
+	ticker := time.NewTicker(1 * time.Second) //intervalle de vérification du respawn
 	defer ticker.Stop()
 
 	for range ticker.C {
@@ -264,11 +265,13 @@ func (m *MoteurJeu) respawnAuto() {
 	}
 }
 
+// Fin de partie automatique
 func (m *MoteurJeu) finirPartieAuto() {
-	ticker := time.NewTicker(5 * time.Second)
+	ticker := time.NewTicker(5 * time.Second) //intervalle de vérification de fin de partie
 	defer ticker.Stop()
 	etatJeu := m.etat.(*etat.EtatJeu)
 	for range ticker.C {
+		// Vérifier si une équipe a été vaincue (tous les joueurs éliminés)
 		for _, j := range etatJeu.GetJoueurs() {
 			for _, j2 := range etatJeu.GetJoueurs() {
 				if j.GetId() != j2.GetId() && j.GetEquipeId() == j2.GetEquipeId() {
@@ -282,7 +285,7 @@ func (m *MoteurJeu) finirPartieAuto() {
 	}
 }
 
-// ─── Lecture de la sortie du contrôleur ────────────────────────────────────────
+// Lecture de la sortie du contrôleur 
 func (m *MoteurJeu) traiterSortieController() {
 	scanner := bufio.NewScanner(os.Stdin)
 	scanner.Buffer(make([]byte, 1024), 1024*1024*10)
@@ -297,8 +300,8 @@ func (m *MoteurJeu) traiterSortieController() {
 
 		switch {
 		case line == controleur.DebutSC:
-			select {
-			case m.debutSCChan <- struct{}{}:
+			select { 
+			case m.debutSCChan <- struct{}{}: 
 			default:
 				affichage.AffichageW("moteur", "debutSC reçu mais personne en attente")
 			}
@@ -417,7 +420,7 @@ func (m *MoteurJeu) appliquerMessageControle(msg string) {
 	}
 }
 
-// ─── Envoi d'état aux clients ──────────────────────────────────────────────────
+//Envoi d'état aux clients 
 
 func (m *MoteurJeu) pousserEtat() {
 	etatJeu := m.etat.(*etat.EtatJeu)
@@ -459,7 +462,7 @@ func (m *MoteurJeu) pousserEtat() {
 	}
 }
 
-// ─── Utilitaires ───────────────────────────────────────────────────────────────
+// Utilitaires 
 
 func (m *MoteurJeu) ecrireControleur(msg string) {
 	fmt.Fprintln(os.Stdout, msg)
@@ -500,8 +503,7 @@ func (m *MoteurJeu) construireConfig() types.ConfigResponse {
 	}
 }
 
-// ─── Traitement des requêtes de config ────────────────────────────────────────
-
+// Traitement des requêtes de config
 func (m *MoteurJeu) traiterRequetesConfig() {
 	for req := range m.configReqChan {
 		config := m.construireConfig()

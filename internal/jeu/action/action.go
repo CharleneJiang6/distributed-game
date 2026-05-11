@@ -74,7 +74,7 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 	}
 
 	if joueurAttaquant.GetEstElimine() == constante.ELIMINE || joueurAttaquant.GetEstVivant() != constante.VIVANT || proprietaireCamp == nil || proprietaireCamp.GetEquipeId() != joueurAttaquant.GetEquipeId() || campSource.GetNbSoldats() < nbSoldats {
-		// L'action n'est plus valide au moment de l'exécution (ex: le joueur a été tué entre temps, ou les soldats ont été utilisés dans une autre action)
+		// L'action n'est plus valide au moment de l'exécution (le joueur a été tué entre temps, ou les soldats ont été utilisés dans une autre action)
 		affichage.AffichageW("app", fmt.Sprintf("[DEBUG] Action EnvoyerSoldats annulée : Incohérence (mort, perte du camp ou manque de soldats) pour le joueur %d\n", a.JoueurID))
 		return
 	}
@@ -108,7 +108,6 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 		// Si le camp destination est ennemi, on compare les forces pour déterminer l'issue du combat
 		forceAttaquant := float64(nbSoldats)
 		forceDefenseur := float64(campDestination.GetNbSoldats())
-		//var herosDefenseur *md.Joueur
 		herosDefenseurs := make([]*md.Joueur, 0)
 		// On ajoute la force du héros à la défense
 		for _, j := range etat.Joueurs {
@@ -121,7 +120,7 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 
 		// Résolution du combat : on compare les forces totales pour déterminer le résultat
 		if forceAttaquant > forceDefenseur+1.0 {
-			// VICTOIRE : L'attaquant prend le contrôle du camp
+			// Victoire: l'attaquant prend le contrôle du camp
 			campDestination.SetProprietaireId(a.JoueurID)
 
 			// Les soldats survivants de l'attaquant occupent le camp
@@ -131,7 +130,7 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 			}
 			campDestination.SetNbSoldats(survivants)
 
-			// Le(s) héros défenseur meurt(ent) dans l'assaut
+			// Les héros défenseurs meurtent dans l'assaut
 			if len(herosDefenseurs) > 0 {
 				for _, herosDefenseur := range herosDefenseurs {
 					affichage.AffichageS("app", fmt.Sprintf("\n Le camp %d est tombé ! Le héros ennemi (Joueur %d) a été tué dans l'assaut !\n", a.CampDestinationID, herosDefenseur.GetId()))
@@ -151,7 +150,7 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 			}
 
 		} else {
-			//DEFAITE OU MATCH NUL : Le camp reste sous le contrôle du défenseur, mais les soldats sont perdus dans le combat
+			//Défaite ou match nul : Le camp reste sous le contrôle du défenseur, mais les soldats sont perdus dans le combat
 			// On calcule ce qu'il reste de la défense totale
 			forceRestante := forceDefenseur - forceAttaquant
 
@@ -160,12 +159,12 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 					valeurDuHero := herosDefenseur.GetValeurHero()
 
 					if forceRestante >= valeurDuHero {
-						// Il survit. On enlève sa valeur pour connaître le nombre de simples soldats restants.
+						// Il survit, on enlève sa valeur pour connaître le nombre de soldats restants.
 						survivantsDef := int(forceRestante - valeurDuHero)
 						campDestination.SetNbSoldats(survivantsDef)
 
 					} else {
-						// Le héros meurt car la force restante ne couvre plus sa "santé"
+						// Le héros meurt car la force restante ne couvre plus sa "santé" -> valeur du héros
 						campDestination.SetNbSoldats(0)
 						affichage.AffichageS("app", fmt.Sprintf("\n L'assaut a été repoussé, mais le héros défenseur (Joueur %d) y a laissé la vie !\n", herosDefenseur.GetId()))
 
@@ -298,13 +297,13 @@ func (a *ActionDeplacerJoueur) Executer(etat *etat.EtatJeu) {
 
 		// Résolution du combat
 		if forceAttaquant > forceDefenseur {
-			// VICTOIRE : La base était vide (ou neutre sans défense)
+			// Victoire: La base était vide (ou neutre sans défense)
 			campDestination.SetProprietaireId(a.JoueurID)
 			campDestination.SetNbSoldats(0) // Le héros occupe la base, mais 0 soldat "anonyme"
 			joueurAttaquant.SetCampActuelId(a.CampDestinationID)
 
 		} else {
-			// DÉFAITE : LE HÉROS MEURT
+			// Défaite : Le héros meurt
 
 			// Le joueur tue 1 soldat avant de mourir lui même
 			restant := forceDefenseur - forceAttaquant
