@@ -182,7 +182,7 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 	affichage.AffichageS("moteur", fmt.Sprintf("Action exécutée: %s", req.Type))
 
 	// Simule le délai lié à l'exclusion mutuelle.
-	time.Sleep(time.Second)
+	// time.Sleep(time.Second)
 
 	// Transmet le résultat au contrôleur.
 	m.ecrireControleur(controleur.Update + string(donneesJSON))
@@ -289,7 +289,7 @@ func (m *MoteurJeu) finirPartieAuto() {
 	}
 }
 
-// Lecture de la sortie du contrôleur 
+// Lecture de la sortie du contrôleur
 func (m *MoteurJeu) traiterSortieController() {
 	scanner := bufio.NewScanner(os.Stdin)
 	scanner.Buffer(make([]byte, 1024), 1024*1024*10)
@@ -303,8 +303,8 @@ func (m *MoteurJeu) traiterSortieController() {
 		// Le contrôleur envoie plusieurs types de lignes ; on les route ici.
 		switch {
 		case line == controleur.DebutSC:
-			select { 
-			case m.debutSCChan <- struct{}{}: 
+			select {
+			case m.debutSCChan <- struct{}{}:
 			default:
 				affichage.AffichageW("moteur", "debutSC reçu mais personne en attente")
 			}
@@ -426,7 +426,7 @@ func (m *MoteurJeu) appliquerMessageControle(msg string) {
 	}
 }
 
-//Envoi d'état aux clients 
+//Envoi d'état aux clients
 
 func (m *MoteurJeu) pousserEtat() {
 	etatJeu := m.etat.(*etat.EtatJeu)
@@ -469,7 +469,7 @@ func (m *MoteurJeu) pousserEtat() {
 	}
 }
 
-// Utilitaires 
+// Utilitaires
 
 func (m *MoteurJeu) ecrireControleur(msg string) {
 	fmt.Fprintln(os.Stdout, msg)
