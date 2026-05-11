@@ -181,7 +181,7 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 	act.Executer(etatJeu)
 	affichage.AffichageS("moteur", fmt.Sprintf("Action exécutée: %s", req.Type))
 
-	// Simule le délai lié à l'exclusion mutuelle.
+	// Simule une latence pour l'exclusion mutuelle
 	// time.Sleep(time.Second)
 
 	// Transmet le résultat au contrôleur.
