@@ -70,7 +70,6 @@ SR05_PROJET/
 │       ├── message.go    # Définition des messages
 │       └── orchestrateur.go # Logique du contrôleur et de la communication réseau
 │
-├── Test/                 # Dossier de tests
 ├── .gitignore
 ├── go.mod                # Gestion des dépendances Go
 ├── go.sum
@@ -99,13 +98,15 @@ go get github.com/gorilla/websocket
 
 ### Interface Web
 
-Accédez à `http://localhost:PORT` pour voir le dashboard du joueur. (Ports : 8001-8004)
+Accédez à `http://localhost:PORT` pour voir le dashboard du joueur. (Ports : 8081-8084)
 
 **Actions disponibles:**
 - **EnvoyerSoldats** : Envoyer des soldats d'un camp à un camp voisin
 - **DeplacerJoueur** : Déplacer le héros vers un camp voisin
 - **GenererSoldats** : Génére automatiquement toutes les 5 secondes (nombre = camps possédés)
 - **VerifierRespawn** : Verifie la possibilité de réappariton d'un joueur (automatiquement)
+- **Snapshot** : Déclencher une sauvegarde de l'état global du jeu
+- **Charger snapshot** : Restaurer une sauvegarde JSON et propager l'état chargé à tous les sites
 
 ## Réseau
 
@@ -269,6 +270,97 @@ Chaîne de caractères structurée avec des paires clé/valeur séparées par de
 - ``` LOAD_SNAPSHOT```  : Ordonne à tous les contrôleurs de distribuer un état sauvegardé.
 
 
+## Sauvegarde répartie par instantané
+
+Il y a une fonctionnalité de sauvegarde répartie permettant de capturer une configuration globale  du jeu.
+On se base alors sur l'algorithme "Instantané avec reconstitution de configuration, version finale, site Si" du cours.
+
+
+L'objectif est de produire un fichier JSON contenant :
+
+- l'état local de chaque site
+- l'état courant du jeu connu par chaque application
+- l'état de la file répartie du contrôleur
+- les messages prépost nécessaires à la reconstitution
+- une date vectorielle pour chaque état local
+- un indicateur de cohérence vectorielle (pour vérifier si le snapshot est cohérent par rapport aux horloges vectorielles ou bien s'il y a un problème)
+
+### Principe général
+
+Chaque site a une couleur:
+
+- **blanc** : le site n'a pas encore pris son instantané
+- **rouge** : le site a déjà sauvegardé son état local
+
+Lorsqu'un site déclenche un snapshot depuis l'interface web, il devient l'**initiateur**. Il passe en rouge, sauvegarde son état local, puis diffuse le démarrage du snapshot aux autres sites.
+
+Chaque site qui reçoit la demande de démarrage du snapshot capture à son tour :
+
+- son identifiant de site
+- son estampille
+- sa file répartie
+- son horloge vectorielle
+- l'état local du jeu en JSON
+
+Les états (locaux) sont ensuite envoyés vers l'initiateur, qui les mixe pour construire la sauvegarde globale.
+
+### Gestion des messages en transit
+
+Pendant le snapshot, les messages de l'appli continuent de circuler. 
+Pour ne pas produire une sauvegarde incohérente, les messages sont colorés avec la couleur du site émetteur.
+
+Deux cas :
+
+1. Un site blanc reçoit un message rouge :  
+   il comprend qu'un snapshot est en cours, passe en rouge et capture immédiatement son état local.
+
+2. Un site rouge reçoit un message blanc :  
+   le message a été envoyé avant le snapshot mais reçu après la prise d'état local. C'EST UN MESSAGE **prépost**, qui sera transmis à l'initiateur.
+
+Ces messages prépost permettent de représenter les messages en transit au moment de la sauvegarde.
+
+### Bilan des messages
+
+Chaque site a également un bilan local : c'est le nombre de messages de l'appli émis moins le nombre de messages de l'appli reçus.
+
+L'initiateur utilise les bilans/snapshots reçus avec les états locaux pour savoir combien de messages prépost doivent encore être collectés. Le snapshot est terminé lorsque :
+- tous les états locaux attendus sont reçus 
+- tous les messages prépost attendus sont reçus
+
+
+Le site initiateur écrit alors un fichier JSON de sauvegarde.
+
+### "Dates" avec les horloges vectorielles
+
+Chaque contrôleur a une horloge vectorielle. Elle est mise à jour lors des émissions et réceptions de messages.
+
+Lorsqu'un site prend son instantané, son horloge vectorielle est copiée dans son état local. 
+La sauvegarde globale contient donc une horloge vectorielle par site.
+qui ressemble à "vecteur": { "0": 21, "1": 21, "2": 18, "3": 20 }
+
+### Vérification de cohérence
+
+La cohérence de la sauvegarde est vérifiée grâce aux horloges vectorielles.
+
+Pour chaque paire de sites `i` et `j`, on vérifie si Vj[i] <= Vi[i]
+Cela veut dire qu'il y a pas 
+
+On crée alors le champ  "coherent_vectoriel": true dans le fichier JSON.
+
+### Chargement d'une sauvegarde/snapshot
+
+Un snapshot peut être chargé depuis l'interface web, en sélectionnant un `snapshot_*.json`
+
+Le chargement utilise le champ `etat_jeu` qui correspond à l'état du jeu au moment du snapshot : camps, joueurs, soldats, positions et vie/mort des joueurs.
+
+Le chargement suit le déroulement suivant :
+
+1. On sélectionne fichier JSON de snapshot dans l'interface web.
+2. L'application extrait un état de jeu sauvegardé depuis `etats_locaux`.
+3. Cet état est envoyé au contrôleur local avec une action de chargement.
+4. Le contrôleur applique l'état localement puis diffuse un message `LOAD_SNAPSHOT` aux autres contrôleurs.
+5. Chaque contrôleur transmet l'état restauré à son moteur de jeu local.
+6. Chaque moteur remplace son état courant par l'état chargé et pousse la nouvelle configuration aux clients web.
 
 
 ## Debugging
