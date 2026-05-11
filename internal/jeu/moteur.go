@@ -180,7 +180,7 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 	act.Executer(etatJeu)
 	affichage.AffichageS("moteur", fmt.Sprintf("Action exécutée: %s", req.Type))
 
-	time.Sleep(8 * time.Second) // Simulation d'attente causé par l'exclusion mutuelle
+	time.Sleep(time.Second) // Simulation d'attente causé par l'exclusion mutuelle
 
 	// Envoyer au contrôleur
 	m.ecrireControleur(controleur.Update + string(donneesJSON))
