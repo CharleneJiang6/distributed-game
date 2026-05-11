@@ -99,7 +99,7 @@ go get github.com/gorilla/websocket
 
 ### Interface Web
 
-Accédez à `http://localhost:PORT` pour voir le dashboard du joueur. (Ports : 8001-8004)
+Accédez à `http://localhost:PORT` pour voir le dashboard du joueur. (Ports : 8081-8084)
 
 **Actions disponibles:**
 - **EnvoyerSoldats** : Envoyer des soldats d'un camp à un camp voisin
