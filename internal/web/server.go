@@ -16,28 +16,25 @@ import (
 
 // ─── Server (HTTP/WebSocket layer) ────────────────────────────────────────────
 
+// Server gère l'interface web et la communication avec les clients
 type Server struct {
 	joueurID int
 	port     int
 
 	// WebSocket clients
 	wsMu      sync.RWMutex
-	wsClients map[*websocket.Conn]bool
-	upgrader  websocket.Upgrader
+	wsClients map[*websocket.Conn]bool // clients connectés
+	upgrader  websocket.Upgrader       // pour l'upgrade HTTP->WS
 
 	// Communication avec MoteurJeu
-	// actionChan pour envoyer les actions du client au moteur
-	actionChan chan types.ActionRequest
-
-	// updateChan pour recevoir les mises à jour d'état du moteur
-	updateChan chan types.StateUpdate
-
-	// configReqChan pour demander la config du moteur
-	configReqChan chan types.ConfigRequest
+	actionChan    chan types.ActionRequest // actions client → moteur
+	updateChan    chan types.StateUpdate   // updates moteur → clients
+	configReqChan chan types.ConfigRequest // requêtes de config
 }
 
 // ─── Serveur HTTP/WebSocket (aucune logique métier) ──────────────────────────
 
+// NewServer crée une instance du serveur
 func NewServer(joueurID, port int, actionChan chan types.ActionRequest, updateChan chan types.StateUpdate, configReqChan chan types.ConfigRequest) *Server {
 	return &Server{
 		joueurID:      joueurID,
@@ -52,8 +49,9 @@ func NewServer(joueurID, port int, actionChan chan types.ActionRequest, updateCh
 
 // ─── Démarrage ────────────────────────────────────────────────────────────────
 
+// Demarrer lance le serveur HTTP et ses goroutines
 func (s *Server) Demarrer() {
-	// Goroutine qui écoute les updates du moteur et les pousse aux clients WS
+	// Lance le broadcast des updates en arrière-plan
 	go s.broadcastUpdates()
 
 	http.HandleFunc("/", s.serveHTML)
@@ -70,6 +68,7 @@ func (s *Server) Demarrer() {
 
 // ─── HTTP Handlers ────────────────────────────────────────────────────────────
 
+// serveHTML sert la page d'accueil
 func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request) {
 	tmpl, err := template.ParseFiles("cmd/client/index.html")
 	if err != nil {
@@ -79,9 +78,11 @@ func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request) {
 	tmpl.Execute(w, types.ClientPageData{JoueurLocalID: s.joueurID})
 }
 
+// handleConfig retourne la config du jeu (carte, joueurs, etc.)
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
+	// On demande la config et on attend la réponse
 	respChan := make(chan types.ConfigResponse, 1)
 
 	select {
@@ -101,6 +102,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 
 // ─── WebSocket ────────────────────────────────────────────────────────────────
 
+// handleWebSocket gère la connexion WebSocket d'un client
 func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -113,6 +115,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 
 	affichage.AffichageI("web", "Client WS connecté, en attente de messages...")
 
+	// Boucle de lecture des messages du client
 	for {
 		var msg map[string]interface{}
 		if err := conn.ReadJSON(&msg); err != nil {
@@ -122,6 +125,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// wsRegister ajoute un client à la liste
 func (s *Server) wsRegister(conn *websocket.Conn) {
 	s.wsMu.Lock()
 	defer s.wsMu.Unlock()
@@ -129,6 +133,7 @@ func (s *Server) wsRegister(conn *websocket.Conn) {
 	affichage.AffichageI("web", fmt.Sprintf("WS client enregistré (total: %d)", len(s.wsClients)))
 }
 
+// wsUnregister retire un client de la liste
 func (s *Server) wsUnregister(conn *websocket.Conn) {
 	s.wsMu.Lock()
 	defer s.wsMu.Unlock()
@@ -139,6 +144,7 @@ func (s *Server) wsUnregister(conn *websocket.Conn) {
 
 // handleClientAction reçoit une action du client et la renvoie au moteur
 func (s *Server) handleClientAction(msg map[string]interface{}) {
+	// Récupère le type d'action et la parse
 	actType, _ := msg["type"].(string)
 
 	var req types.ActionRequest
@@ -196,6 +202,7 @@ func (s *Server) handleClientAction(msg map[string]interface{}) {
 
 // broadcastUpdates écoute les mises à jour du moteur et les envoie à tous les clients WS
 func (s *Server) broadcastUpdates() {
+	// Boucle infinie qui reçoit les updates et les propage
 	for update := range s.updateChan {
 		s.wsMu.RLock()
 		clientsCopy := make([]*websocket.Conn, 0, len(s.wsClients))

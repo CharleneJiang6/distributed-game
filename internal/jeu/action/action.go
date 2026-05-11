@@ -134,18 +134,18 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 			// Le(s) héros défenseur meurt(ent) dans l'assaut
 			if len(herosDefenseurs) > 0 {
 				for _, herosDefenseur := range herosDefenseurs {
-					affichage.AffichageS("app", fmt.Sprintf("\n⚔️ Le camp %d est tombé ! Le héros ennemi (Joueur %d) a été tué dans l'assaut !\n", a.CampDestinationID, herosDefenseur.GetId()))
+					affichage.AffichageS("app", fmt.Sprintf("\n Le camp %d est tombé ! Le héros ennemi (Joueur %d) a été tué dans l'assaut !\n", a.CampDestinationID, herosDefenseur.GetId()))
 
 					nouveauCamp := etat.TrouverCampDeRespawn(herosDefenseur.GetId())
 					if nouveauCamp == -1 {
 						herosDefenseur.SetEstElimine(constante.ELIMINE)
 						herosDefenseur.SetCampActuelId(-1)
-						affichage.AffichageS("app", fmt.Sprintf("💀 JOUEUR %d ÉLIMINÉ : Plus aucune base de repli !\n", herosDefenseur.GetId()))
+						affichage.AffichageS("app", fmt.Sprintf(" JOUEUR %d ÉLIMINÉ : Plus aucune base de repli !\n", herosDefenseur.GetId()))
 					} else {
 						herosDefenseur.SetEstVivant(constante.MORT)
 						herosDefenseur.SetTimerRespawn(time.Now().Unix() + 10)
 						herosDefenseur.SetCampActuelId(nouveauCamp)
-						affichage.AffichageS("app", fmt.Sprintf("⏳ Joueur %d respawn au Camp %d dans 10s...\n", herosDefenseur.GetId(), nouveauCamp))
+						affichage.AffichageS("app", fmt.Sprintf(" Joueur %d respawn au Camp %d dans 10s...\n", herosDefenseur.GetId(), nouveauCamp))
 					}
 				}
 			}
@@ -167,18 +167,18 @@ func (a *ActionEnvoyerSoldats) Executer(etat *etat.EtatJeu) {
 					} else {
 						// Le héros meurt car la force restante ne couvre plus sa "santé"
 						campDestination.SetNbSoldats(0)
-						affichage.AffichageS("app", fmt.Sprintf("\n⚔️ L'assaut a été repoussé, mais le héros défenseur (Joueur %d) y a laissé la vie !\n", herosDefenseur.GetId()))
+						affichage.AffichageS("app", fmt.Sprintf("\n L'assaut a été repoussé, mais le héros défenseur (Joueur %d) y a laissé la vie !\n", herosDefenseur.GetId()))
 
 						nouveauCamp := etat.TrouverCampDeRespawn(herosDefenseur.GetId())
 						if nouveauCamp == -1 {
 							herosDefenseur.SetEstElimine(constante.ELIMINE)
 							herosDefenseur.SetCampActuelId(-1)
-							affichage.AffichageS("app", fmt.Sprintf("💀 JOUEUR %d ÉLIMINÉ : Plus de base de repli !\n", herosDefenseur.GetId()))
+							affichage.AffichageS("app", fmt.Sprintf(" JOUEUR %d ÉLIMINÉ : Plus de base de repli !\n", herosDefenseur.GetId()))
 						} else {
 							herosDefenseur.SetEstVivant(constante.MORT)
 							herosDefenseur.SetTimerRespawn(time.Now().Unix() + 10)
 							herosDefenseur.SetCampActuelId(nouveauCamp)
-							affichage.AffichageS("app", fmt.Sprintf("⏳ Joueur %d respawn au Camp %d dans 10s...\n", herosDefenseur.GetId(), nouveauCamp))
+							affichage.AffichageS("app", fmt.Sprintf(" Joueur %d respawn au Camp %d dans 10s...\n", herosDefenseur.GetId(), nouveauCamp))
 						}
 					}
 				}
@@ -322,7 +322,7 @@ func (a *ActionDeplacerJoueur) Executer(etat *etat.EtatJeu) {
 				//Elimination du joueur : plus aucune base alliée disponible pour le respawn
 				joueurAttaquant.SetEstElimine(constante.ELIMINE)
 				joueurAttaquant.SetCampActuelId(-1) // Le joueur n'est plus sur la carte
-				affichage.AffichageS("app", fmt.Sprintf("\n💀 JOUEUR %d ÉLIMINÉ : Plus aucune base alliée disponible !\n", a.JoueurID))
+				affichage.AffichageS("app", fmt.Sprintf("\n JOUEUR %d ÉLIMINÉ : Plus aucune base alliée disponible !\n", a.JoueurID))
 			} else {
 				// Mort temporaire du joueur, avec respawn après un délai
 				joueurAttaquant.SetEstVivant(constante.MORT)
@@ -330,7 +330,7 @@ func (a *ActionDeplacerJoueur) Executer(etat *etat.EtatJeu) {
 				joueurAttaquant.SetTimerRespawn(time.Now().Unix() + 10)
 				// On le place virtuellement sur son futur camp de respawn (mais il est invisible/inactif)
 				joueurAttaquant.SetCampActuelId(nouveauCamp)
-				affichage.AffichageS("app", fmt.Sprintf("\n⏳ Joueur %d est mort. Respawn au Camp %d dans 10s...\n", a.JoueurID, nouveauCamp))
+				affichage.AffichageS("app", fmt.Sprintf("\n Joueur %d est mort. Respawn au Camp %d dans 10s...\n", a.JoueurID, nouveauCamp))
 			}
 		}
 	}
