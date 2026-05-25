@@ -51,13 +51,13 @@ sleep 1
 cat /tmp/sortie_net_1 | tee /tmp/entree_net_2 &
 PID1=$!
 
-cat /tmp/sortie_net_2 | tee /tmp/entree_net_1 &
+cat /tmp/sortie_net_2 | tee /tmp/entree_net_3 &
 PID2=$!
 
-cat /tmp/sortie_net_3 | tee /tmp/entree_net_4 /tmp/sortie_net_2 &
+cat /tmp/sortie_net_3 | tee /tmp/entree_net_4 &
 PID3=$!
 
-cat /tmp/sortie_net_4 | tee /tmp/entree_net_3 &
+cat /tmp/sortie_net_4 | tee /tmp/entree_net_1 &
 PID4=$!
 
 wait
