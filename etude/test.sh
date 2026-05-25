@@ -22,11 +22,11 @@ mkfifo /tmp/entree_app_A /tmp/sortie_app_A
 mkfifo /tmp/entree_app_B /tmp/sortie_app_B
 
 # Lancement des applications
-./app --ident=A \
+./app "demande d'admission"  \
     < /tmp/entree_app_A \
     > /tmp/sortie_app_A &
 
-./app --ident=B --parent=A \
+./app  \
     < /tmp/entree_app_B \
     > /tmp/sortie_app_B &
 
