@@ -59,7 +59,7 @@ func main() {
 		select {
 		case <-timer.C:
 			//affichage du message toutes les secondes
-			attendre()
+			//attendre()
 			os.Stdout.WriteString(message + "\n")
 			timer.Reset(delai)
 		case input, ok := <-inChan:
@@ -69,8 +69,14 @@ func main() {
 			}
 			input = strings.TrimSpace(input) //suppression du saut de ligne et des espaces en début et fin de chaîne
 			if input != "" {
-				os.Stderr.WriteString("\nreception de " + input + "\n")
-				message = input
+				if input == "demande d'admission" {
+					os.Stdout.WriteString("admission accordée" + "\n")
+				} else if input == "admission accordée" {
+					os.Stderr.WriteString("admission accordée reçue\n")
+				} else {
+					os.Stderr.WriteString("\nreception de " + input + "\n")
+					message = input
+				}
 			}
 
 		}
