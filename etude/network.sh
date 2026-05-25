@@ -6,13 +6,18 @@ nettoyer() {
   killall app 2>/dev/null
   killall tee 2>/dev/null
   killall cat 2>/dev/null
-  \rm -f /tmp/entree* /tmp/sortie*
+  \rm -f /tmp/entree* /tmp/sortie* /tmp/pipe_controle_reseau
   exit 0
 }
 trap nettoyer INT QUIT TERM
 
 # Création du réseau initial dans le même environnement
 source ./test.sh
+
+#Creation d'un pipe de gestion de commande réseau
+$pipe_controle_reseau="/tmp/pipe_controle_reseau"
+mkfifo $pipe_controle_reseau
+
 
 while read -r commande source; do
     case "$commande" in
@@ -70,3 +75,4 @@ while read -r commande source; do
             echo "Commande inconnue: $commande"
             ;;
     esac
+ done < "$pipe_controle_reseau"
