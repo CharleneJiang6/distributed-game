@@ -53,13 +53,16 @@ func main() {
 	timer := time.NewTimer(delai)
 
 	defer timer.Stop() //fermeture du timer à la fin de la fonction
-
+	admission := false
 	for {
 		//attente d'un tick ou d'une entrée utilisateur sur les channels correspondants
 		select {
 		case <-timer.C:
 			//affichage du message toutes les secondes
 			//attendre()
+			if admission && message == "demande d'admission" {
+				return
+			}
 			os.Stdout.WriteString(message + "\n")
 			timer.Reset(delai)
 		case input, ok := <-inChan:
@@ -73,6 +76,7 @@ func main() {
 				case "demande d'admission":
 					os.Stdout.WriteString("admission accordée\n")
 				case "admission accordée":
+					admission = true
 					os.Stderr.WriteString("admission accordée reçue\n")
 				default:
 					os.Stdout.WriteString("commande inconnue\n")
