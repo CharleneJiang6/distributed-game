@@ -69,13 +69,13 @@ func main() {
 			}
 			input = strings.TrimSpace(input) //suppression du saut de ligne et des espaces en début et fin de chaîne
 			if input != "" {
-				if input == "demande d'admission" {
-					os.Stdout.WriteString("admission accordée" + "\n")
-				} else if input == "admission accordée" {
+				switch input {
+				case "demande d'admission":
+					os.Stdout.WriteString("admission accordée\n")
+				case "admission accordée":
 					os.Stderr.WriteString("admission accordée reçue\n")
-				} else {
-					os.Stderr.WriteString("\nreception de " + input + "\n")
-					message = input
+				default:
+					os.Stdout.WriteString("commande inconnue\n")
 				}
 			}
 
