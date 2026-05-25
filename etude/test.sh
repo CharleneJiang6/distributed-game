@@ -51,13 +51,13 @@ sleep 1
 cat /tmp/sortie_app_A | tee /tmp/entree_app_B &
 PID1=$!
 
-cat /tmp/sortie_app_B | tee /tmp/entree_app_A &
+cat /tmp/sortie_app_B | tee /tmp/entree_app_C &
 PID2=$!
 
-cat /tmp/sortie_app_C | tee /tmp/entree_app_D /tmp/sortie_app_B &
+cat /tmp/sortie_app_C | tee /tmp/entree_app_D &
 PID3=$!
 
-cat /tmp/sortie_app_D | tee /tmp/entree_app_C &
+cat /tmp/sortie_app_D | tee /tmp/entree_app_A &
 PID4=$!
 
 wait
