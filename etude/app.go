@@ -67,7 +67,7 @@ func main() {
 		case <-timer.C:
 			//affichage du message toutes les secondes
 			attendre()
-			if admission && message == "admission accordée"+strconv.Itoa(id) {
+			if admission {
 				return
 			}
 			os.Stdout.WriteString(message + strconv.Itoa(id) + "\n")

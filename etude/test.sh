@@ -30,19 +30,19 @@ mkfifo /tmp/entree_app_C /tmp/sortie_app_C
 mkfifo /tmp/entree_app_D /tmp/sortie_app_D
 
 # Lancement des applications
-./app "1" "demande d'admission1"  \
+./app "1" "demande d'admission"  \
     < /tmp/entree_app_A \
     > /tmp/sortie_app_A &
 
-./app "2" "demande d'admission2"  \
+./app "2" "demande d'admission"  \
     < /tmp/entree_app_B \
     > /tmp/sortie_app_B &
 
-./app "3" "demande d'admission3" \
+./app "3" "demande d'admission" \
     < /tmp/entree_app_C \
     > /tmp/sortie_app_C &
 
-./app "4" "demande d'admission4" \
+./app "4" "demande d'admission" \
     < /tmp/entree_app_D \
     > /tmp/sortie_app_D &
 sleep 1
