@@ -32,7 +32,7 @@ func main() {
 		}
 	}()
 
-	timeout := 5
+	timeout := 3
 	count := 0
 
 	// émission CHECK vers réseau
