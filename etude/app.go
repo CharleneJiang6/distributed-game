@@ -39,6 +39,7 @@ func main() {
 	go func() {
 		for {
 			fmt.Println("CHECK:")
+			count++
 			time.Sleep(1 * time.Second)
 		}
 	}()
@@ -56,7 +57,6 @@ func main() {
 		}
 
 		// TIMEOUT
-		count++
 		if count > timeout {
 			fmt.Printf("SUPPRIMER:%d\n", id)
 			fmt.Fprintln(f, "SUPPRIMER:"+strconv.Itoa(id))
