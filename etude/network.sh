@@ -15,11 +15,11 @@ trap nettoyer INT QUIT TERM
 source ./test.sh
 
 #Creation d'un pipe de gestion de commande réseau
-$pipe_controle_reseau="/tmp/pipe_controle_reseau"
+pipe_controle_reseau="/tmp/pipe_controle_reseau"
 mkfifo $pipe_controle_reseau
 
 
-while read -r commande source; do
+while read -r commande source destinataire; do
     case "$commande" in
         "AJOUT")
             echo "Tentative d'ajout d'un site au réseau par $source"
@@ -63,13 +63,63 @@ while read -r commande source; do
             ;;
         "PARTIR")
             echo "Tentative de départ de $source du réseau"
-            # Commande pour faire partir un site du réseau
+            #commande pour faire partir un site du réseau
             \rm -f /tmp/entree_net_$source /tmp/sortie_net_$source
             ;;
         "SUPPRIMER")
-            echo "Tentative de suppression de $source du réseau"
-            # Commande pour supprimer un site du réseau
-            \rm -f /tmp/entree_net_$source /tmp/sortie_net_$source
+            echo "Tentative de suppression de $destinataire du réseau"
+            
+            #identification du fils
+            nom_var_route_out="PID$destinataire"
+            pid_fils=${!nom_var_route_out}
+            #verification de l'existence du processus de routage pour le destinataire et de son activité
+            if [ -n "$pid_fils" ] && ps -p $pid_fils > /dev/null; then
+                echo "Processus de routage trouvé pour $destinataire (PID: $pid_fils)"
+                cmd_out=$(ps -o cmd= -p $pid_fils)
+                echo "Commande de routage pour $destinataire: $cmd_out"
+                enfant=$(echo "$cmd_out" | awk -F'_' '{print $NF}')
+                echo "Enfant de $destinataire: $enfant"
+            else
+                echo "Aucun processus de routage trouvé pour $destinataire ERREUR"
+                continue
+            fi  
+
+            #identification du parent
+            max_noeuds=$(ls /tmp/entree_net_* 2>/dev/null | grep -o '[0-9]\+' | sort -n | tail -n 1)
+            for ((i=1; i<=max_noeuds; i++)); do
+                nom_var_route_in="PID$i"
+                test_pid=${!nom_var_route_in}
+                if [ -n "$test_pid" ] && ps -p $test_pid > /dev/null; then
+                    cmd_test=$(ps -o cmd= -p $test_pid)
+                    if echo "$cmd_test" | grep -q "_$destinataire"; then
+                        echo "Processus de routage parent trouvé pour $destinataire: PID $test_pid, Commande: $cmd_test"
+                        parent=$i
+                        pid_parent=$test_pid
+                        echo "Parent de $destinataire: $parent"
+                        break
+                    fi
+                fi
+            done
+
+            #commande pour supprimer un site du réseau
+            nom_var_app="PID_APP$destinataire"
+            pid_app=${!nom_var_app}
+            echo "fermeture du processus de l'application pour $destinataire (PID: $pid_app)"
+            kill -HUP $pid_app 2>/dev/null
+            echo "coupure des anciens pipes"
+            kill -HUP $pid_fils 2>/dev/null
+            kill -HUP $pid_parent 2>/dev/null
+
+            #reconnexion du parent au fils de la source
+            if [ -n "$parent" ] && [ -n "$enfant" ]; then
+                echo "Reconnexion du parent $parent au fils $enfant"
+                cat /tmp/sortie_net_$parent | tee /tmp/entree_net_$enfant &
+                eval "PID${parent}=$!"
+            else
+                echo "Erreur lors de la reconnexion: parent ou enfant non trouvé"
+            fi
+            #destruction des pipes du site supprimé
+            \rm -f /tmp/entree_net_$destinataire /tmp/sortie_net_$destinataire
             ;;
         *)
             echo "Commande inconnue: $commande"
