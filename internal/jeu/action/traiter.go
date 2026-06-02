@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	etat "sr05_projet/internal/jeu/etat"
-	"sr05_projet/internal/jeu/modele"
+	"sr05_projet/internal/jeu/modeles"
 	"strconv"
 	"strings"
 )
@@ -79,7 +79,7 @@ func TransformerMsgEnAction(msg string, e *etat.EtatJeu, joueurID int) (Action, 
 
 // DecoderActionReseau prend les msg du réseau et recrée l'action
 func DecoderActionReseau(paquetReseau []byte) (Action, error) {
-	var maj modele.MiseAJour
+	var maj modeles.MiseAJour
 
 	err := json.Unmarshal(paquetReseau, &maj)
 	if err != nil {
@@ -111,7 +111,13 @@ func DecoderActionReseau(paquetReseau []byte) (Action, error) {
 			return nil, err
 		}
 		return &action, nil
-
+	case "VerifierRespawn":
+		var action ActionVerifierRespawn
+		err := json.Unmarshal(maj.Donnees, &action)
+		if err != nil {
+			return nil, err
+		}
+		return &action, nil
 	default:
 		return nil, fmt.Errorf("type d'action inconnu du réseau: %s", maj.Type)
 	}
@@ -125,7 +131,6 @@ func TraiterAction(action Action, e *etat.EtatJeu) ([]byte, error) {
 	if e == nil {
 		return nil, errors.New("etat nil")
 	}
-
 	if !action.EstValide(e) {
 		return nil, errors.New("action invalide (règles du jeu non respectées)")
 	}

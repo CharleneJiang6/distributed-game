@@ -80,5 +80,5 @@ func (j *Joueur) ToString() string {
 }
 
 func NewJoueur(id int, equipeId int, campActuelId int, baseApparitionId int, estVivant bool, pseudonyme string) *Joueur {
-	return &Joueur{id: id, equipeId: equipeId, campActuelId: campActuelId, estVivant: estVivant, estElimine: false, pseudonyme: pseudonyme, valeurHero: 1.5}
+	return &Joueur{id: id, equipeId: equipeId, campActuelId: campActuelId, BaseApparitionId: campActuelId, estVivant: estVivant, estElimine: false, pseudonyme: pseudonyme, valeurHero: 1.5}
 }

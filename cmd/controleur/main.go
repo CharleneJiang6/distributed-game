@@ -4,24 +4,14 @@ import (
 	"flag"
 	"sr05_projet/pkg/affichage"
 	"sr05_projet/pkg/controleur"
+	"strconv"
 )
 
 func main() {
-	// Définition des flags de ligne de commande
-	var siteID int
-	var nomCtrl string
-
-	flag.IntVar(&siteID, "id", 0, "ID du site (0-3)")
-	flag.StringVar(&nomCtrl, "nom", "C0", "Nom du contrôleur pour les logs")
+	site := flag.Int("site", 1, "ID du site (1 à nbsites)")
+	nbSites := flag.Int("nbsites", 4, "Nombre total de sites")
 	flag.Parse()
-
-	// Initialiser le système d'affichage avec le nom du contrôleur
-	affichage.Init(nomCtrl)
-
-	// Créer la configuration
-	config := controleur.NewConfig(siteID)
-
-	// Créer et démarrer l'orchestrateur
-	orchestrateur := controleur.NouvelOrchestateur(config.SiteID, config.NombreSites)
-	orchestrateur.Demarrer()
+	affichage.Init("site=" + strconv.Itoa(int(*site)-1))
+	orch := controleur.NouvelOrchestateur(*site-1, *nbSites)
+	orch.Demarrer()
 }

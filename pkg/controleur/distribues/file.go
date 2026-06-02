@@ -1,5 +1,7 @@
 package distribues
 
+import "fmt"
+
 const (
 	TypeREQ = "REQ" // requête
 	TypeREL = "REL" // libération
@@ -175,4 +177,32 @@ func (f *FileRepartie) AjouterSite(id int) {
 
 func (f *FileRepartie) SupprimerSite(id int) {
 	delete(f.tab, id)
+}
+
+// CopierEtat retourne une copie de l'état interne de la file répartie.
+func (f *FileRepartie) CopierEtat() (int, map[int]EntreeFileSnapshot) {
+	copie := make(map[int]EntreeFileSnapshot)
+
+	for siteID, entree := range f.tab {
+		copie[siteID] = EntreeFileSnapshot{
+			TypeMsg: entree.Type,
+			Date:    entree.Date,
+		}
+	}
+
+	return f.horlogeLocale, copie
+}
+
+// String retourne une représentation textuelle de l'entrée de la file pour le débogage.
+func (e EntreeFile) String() string {
+	return fmt.Sprintf("{Type:%s, Date:%d}", e.Type, e.Date)
+}
+
+// GetTab retourne une représentation textuelle de l'état de la file pour le débogage.
+func (f *FileRepartie) GetTab() string {
+	s := ""
+	for siteID, entree := range f.tab {
+		s += fmt.Sprintf("[Site %d: %s] ", siteID, entree.String())
+	}
+	return s
 }

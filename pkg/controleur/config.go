@@ -5,37 +5,27 @@ const (
 	NombreSites = 4
 
 	// Types de messages réseau
-	TypeREQ    = "REQ"    // Requête d'entrée en section critique
-	TypeREL    = "REL"    // Libération de la section critique
-	TypeACK    = "ACK"    // Accusé de réception
-	TypeUPDATE = "UPDATE" // Mise à jour de l'état répliqué
-	TypeMARKER = "MARKER" // Marqueur pour snapshot distribué
+	TypeREQ              = "REQ"              // Requête d'entrée en section critique
+	TypeREL              = "REL"              // Libération de la section critique
+	TypeACK              = "ACK"              // Accusé de réception
+	TypeUPDATE           = "UPDATE"           // Mise à jour de l'état répliqué
+	TypeSNAPSHOT_START   = "SNAPSHOT_START"   // Démarrage explicite du snapshot sur l'anneau
+	TypeSNAPSHOT_ETAT    = "SNAPSHOT_ETAT"    // État local envoyé pendant le snapshot
+	TypeSNAPSHOT_PREPOST = "SNAPSHOT_PREPOST" // Message prépost envoyé à l'initiateur
+	TypeLOAD_SNAPSHOT    = "LOAD_SNAPSHOT"    // Chargement global d'un snapshot JSON
 
 	// Messages échangés entre application et contrôleur
-	DemandeSC = "demandeSC" // L'application demande la section critique
-	FinSC     = "finSC"     // L'application libère la section critique
-	Snapshot  = "snapshot"  // L'application demande un snapshot
-	Update    = "update:"   // Préfixe pour les mises à jour (suivi du JSON)
-	DebutSC   = "debutSC"   // Le contrôleur autorise l'entrée en SC
+	DemandeSC            = "demandeSC"            // L'application demande la section critique
+	FinSC                = "finSC"                // L'application libère la section critique
+	Snapshot             = "snapshot"             // L'application demande un snapshot
+	Update               = "update:"              // Préfixe pour les mises à jour (suivi du JSON)
+	DebutSC              = "debutSC"              // Le contrôleur autorise l'entrée en SC
+	SnapshotStateRequest = "snapshotStateRequest" // Le contrôleur demande l'état JSON à l'app
+	SnapshotState        = "snapshotState:"
+	LoadSnapshot         = "loadSnapshot:"      // App -> contrôleur, contient l'état JSON à charger
+	LoadSnapshotState    = "loadSnapshotState:" // Contrôleur -> app, contient l'état JSON à appliquer
 
 	// Séparateurs pour le format de messages réseau
-	SepChamps = "," // Séparateur entre champs
+	SepChamps = ";" // Séparateur entre champs
 	SepCleVal = "=" // Séparateur clé-valeur
 )
-
-// Config représente la configuration d'une instance de contrôleur
-type Config struct {
-	SiteID      int // Identifiant unique du site (0 à NombreSites-1)
-	NombreSites int // Nombre total de sites dans le système
-}
-
-// NewConfig crée une nouvelle configuration avec validation du siteID
-func NewConfig(siteID int) *Config {
-	if siteID < 0 || siteID >= NombreSites {
-		siteID = 0
-	}
-	return &Config{
-		SiteID:      siteID,
-		NombreSites: NombreSites,
-	}
-}

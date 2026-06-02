@@ -29,8 +29,8 @@ func ParserMessage(msg string) *Message {
 		}
 
 		// Format: =cle=valeur
-		tabCleVal := strings.Split(keyVal[1:], SepCleVal)
-		if len(tabCleVal) >= 2 {
+		tabCleVal := strings.SplitN(keyVal[1:], SepCleVal, 2)
+		if len(tabCleVal) == 2 {
 			champs[tabCleVal[0]] = tabCleVal[1]
 		}
 	}
@@ -75,5 +75,5 @@ func FormaterMessage(clesValeurs ...string) string {
 
 // FormaterEstampille convertit une estampille en string "(horloge, siteID)"
 func FormaterEstampille(horloge, siteID int) string {
-	return "(" + strconv.Itoa(horloge) + ", " + strconv.Itoa(siteID) + ")"
+	return "(hlg=" + strconv.Itoa(horloge) + ", site=" + strconv.Itoa(siteID) + ")"
 }
