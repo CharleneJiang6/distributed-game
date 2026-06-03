@@ -7,6 +7,7 @@ nettoyer() {
   killall tee 2>/dev/null
   killall cat 2>/dev/null
   \rm -f /tmp/entree* /tmp/sortie* /tmp/pipe_controle_reseau
+  echo "Nettoyage terminé. Sortie du script."
   exit 0
 }
 trap nettoyer INT QUIT TERM
@@ -20,6 +21,12 @@ mkfifo $pipe_controle_reseau
 
 
 while read -r commande source destinataire; do
+    #suppression des retours chariot éventuels windows
+    commande=$(echo "$commande" | tr -d '\r')
+    #on ignore les lignes vides
+    if [ -z "$commande" ]; then
+        continue
+    fi
     case "$commande" in
         "AJOUT")
             echo "Tentative d'ajout d'un site au réseau par $source"
@@ -33,10 +40,13 @@ while read -r commande source destinataire; do
             
             #recherche du fils de la source pour le connecter au nouveau site
             nom_var_pid="PID$source"
+            echo "Recherche du PID de routage pour $source dans la variable $nom_var_pid"
             pid_routage=${!nom_var_pid}
+            echo "PID de routage pour $source: $pid_routage"
+
 
             #recherche du nom du fils 
-            if [ -n "$pid_routage" ]; then
+            if [ -n "$pid_routage" ] && ps -p "$pid_routage" > /dev/null; then
                 commande_routage=$(ps -o cmd= -p $pid_routage)
                 echo "Commande de routage trouvée pour $source (PID: $pid_routage): $commande_routage"
                 #extraire le numéro du fils à partir de la commande de routage
@@ -54,26 +64,51 @@ while read -r commande source destinataire; do
                 < /tmp/entree_net_$nouveau_numero \
                 > /tmp/sortie_net_$nouveau_numero &
 
+            eval "PID_APP${nouveau_numero}=$!"
             #envoi de la source au nouveau site
             cat /tmp/sortie_net_$source | tee /tmp/entree_net_$nouveau_numero &
             eval "PID${source}=$!"
             echo "Connexion du fils de $source au nouveau site "
             cat /tmp/sortie_net_$nouveau_numero | tee /tmp/entree_net_$numero_ancien_fils &
             eval "PID${nouveau_numero}=$!"
-            ;;
-        "PARTIR")
-            echo "Tentative de départ de $source du réseau"
-            #commande pour faire partir un site du réseau
-            \rm -f /tmp/entree_net_$source /tmp/sortie_net_$source
+            echo "Site $nouveau_numero ajouté au réseau avec succès, connecté à $source et a pour fils $numero_ancien_fils"
             ;;
         "SUPPRIMER")
             echo "Tentative de suppression de $destinataire du réseau"
-            
+            if [ -z "$destinataire" ]; then
+                echo "Aucun destinataire spécifié pour la suppression"
+                continue
+            fi
+            #si le destinataire est -1, cela signifie que nous devons supprimer le site parent de la source (panne)
+            if [ "$destinataire" -eq -1 ]; then
+                max_noeuds=$(ls /tmp/entree_net_* 2>/dev/null | grep -o '[0-9]\+' | sort -n | tail -n 1)
+                parent_trouve=""
+                for ((i=1; i<=max_noeuds; i++)); do
+                    nom_var_route="PID$i"
+                    test_pid=${!nom_var_route}
+                    if [ -n "$test_pid" ] && ps -p "$test_pid" > /dev/null; then
+                        cmd_test=$(ps -o cmd= -p "$test_pid")
+                        if echo "$cmd_test" | grep -q "entree_net_${source}$"; then
+                            parent_trouve=$i
+                            break #parent trouvé
+                        fi
+                    fi
+                done
+
+                #changement du destinataire en parent 
+                if [ -n "$parent_trouve" ]; then
+                    echo "Le parent de $source est le site $parent_trouve. On cible ce site pour la suppression."
+                    destinataire=$parent_trouve
+                else
+                    echo "ERREUR : Impossible de trouver le parent de $source."
+                    continue
+                fi
+            fi
             #identification du fils
             nom_var_route_out="PID$destinataire"
             pid_fils=${!nom_var_route_out}
             #verification de l'existence du processus de routage pour le destinataire et de son activité
-            if [ -n "$pid_fils" ] && ps -p $pid_fils > /dev/null; then
+            if [ -n "$pid_fils" ] && ps -p "$pid_fils" > /dev/null; then
                 echo "Processus de routage trouvé pour $destinataire (PID: $pid_fils)"
                 cmd_out=$(ps -o cmd= -p $pid_fils)
                 echo "Commande de routage pour $destinataire: $cmd_out"
@@ -89,9 +124,9 @@ while read -r commande source destinataire; do
             for ((i=1; i<=max_noeuds; i++)); do
                 nom_var_route_in="PID$i"
                 test_pid=${!nom_var_route_in}
-                if [ -n "$test_pid" ] && ps -p $test_pid > /dev/null; then
+                if [ -n "$test_pid" ] && ps -p "$test_pid" > /dev/null; then
                     cmd_test=$(ps -o cmd= -p $test_pid)
-                    if echo "$cmd_test" | grep -q "_$destinataire"; then
+                    if echo "$cmd_test" | grep -q "entree_net_${destinataire}$"; then
                         echo "Processus de routage parent trouvé pour $destinataire: PID $test_pid, Commande: $cmd_test"
                         parent=$i
                         pid_parent=$test_pid
@@ -125,4 +160,4 @@ while read -r commande source destinataire; do
             echo "Commande inconnue: $commande"
             ;;
     esac
- done < "$pipe_controle_reseau"
+ done <> "$pipe_controle_reseau"

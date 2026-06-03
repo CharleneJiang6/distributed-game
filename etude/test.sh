@@ -1,28 +1,5 @@
 #!/bin/bash
 
-nettoyer() {
-
-  echo "Nettoyage..."
-
-  killall app 2>/dev/null
-  killall tee 2>/dev/null
-
-  rm -f /tmp/entree_net_1
-  rm -f /tmp/sortie_net_1
-  rm -f /tmp/entree_net_2
-  rm -f /tmp/sortie_net_2
-  rm -f /tmp/entree_net_3
-  rm -f /tmp/sortie_net_3
-  rm -f /tmp/entree_net_4
-  rm -f /tmp/sortie_net_4
-
-   exit 0
-
-  exit 0
-}
-
-trap nettoyer INT QUIT TERM
-
 # Création des tubes nommés
 mkfifo /tmp/entree_net_1 /tmp/sortie_net_1
 mkfifo /tmp/entree_net_2 /tmp/sortie_net_2
@@ -60,5 +37,3 @@ PID3=$!
 
 cat /tmp/sortie_net_4 | tee /tmp/entree_net_1 &
 PID4=$!
-
-wait
