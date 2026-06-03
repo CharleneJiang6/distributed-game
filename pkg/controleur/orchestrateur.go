@@ -700,7 +700,7 @@ func (o *Orchestrateur) verifierAutorisationSC() {
 // envoyerReseau envoie un message sur le réseau via stdout.
 // Le message est au format clé-valeur et sera acheminé par les tubes.
 func (o *Orchestrateur) envoyerReseau(msg string) {
-	fmt.Println(msg)
+	fmt.Println("CTL:" + msg)
 }
 
 // envoyerApp envoie un message à l'application locale via stdout.
