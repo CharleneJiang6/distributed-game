@@ -17,12 +17,13 @@ import (
 // Il fait le lien entre l'application de base et le réseau,
 // en gérant l'exclusion mutuelle via une file d'attente répartie.
 type Orchestrateur struct {
-	siteID      int                      // Identifiant unique du site
-	nbSites     int                      // Nombre total de sites dans le réseau
-	fileAttente *distribues.FileRepartie // Gestionnaire de la file d'attente répartie
-	enAttenteSC bool                     // Indique si une goroutine attend l'autorisation d'entrée en SC
-	snapshot    *distribues.Snapshot
-	vecteur     *distribues.HorlogeVectorielle
+	siteID         int                      // Identifiant unique du site
+	nbSitesInitial int                      // Nombre total de sites initial dans le réseau
+	fileAttente    *distribues.FileRepartie // Gestionnaire de la file d'attente répartie
+	enAttenteSC    bool                     // Indique si une goroutine attend l'autorisation d'entrée en SC
+	snapshot       *distribues.Snapshot
+	vecteur        *distribues.HorlogeVectorielle
+	sitesExistants map[int]bool // Suivi des sites connus (pour gestion dynamique)
 }
 
 // NouvelOrchestateur crée une nouvelle instance d'orchestrateur.
@@ -31,13 +32,19 @@ type Orchestrateur struct {
 //   - siteID: identifiant du site (0 à nbSites-1)
 //   - nbSites: nombre total de sites dans le réseau
 func NouvelOrchestateur(siteID, nbSites int) *Orchestrateur {
+	sitesExistants := make(map[int]bool)
+	for i := 0; i < nbSites; i++ {
+		sitesExistants[i] = true
+	}
+
 	return &Orchestrateur{
-		siteID:      siteID,
-		nbSites:     nbSites,
-		fileAttente: distribues.NouvelleFileRepartie(nbSites),
-		enAttenteSC: false,
-		snapshot:    distribues.NewSnapshot(),
-		vecteur:     distribues.NewHorlogeVectorielle(nbSites),
+		siteID:         siteID,
+		nbSitesInitial: nbSites,
+		fileAttente:    distribues.NouvelleFileRepartie(nbSites),
+		enAttenteSC:    false,
+		snapshot:       distribues.NewSnapshot(),
+		vecteur:        distribues.NewHorlogeVectorielle(nbSites),
+		sitesExistants: sitesExistants,
 	}
 }
 
@@ -63,16 +70,79 @@ func (o *Orchestrateur) Demarrer() {
 	}
 }
 
-// TraiterMessage détermine l'origine d'un message (application ou réseau)
+// DebugEtat affiche l'état des sites existants et de la file d'attente pour aider dans le debug.
+func (o *Orchestrateur) DebugEtat() {
+	affichage.AffichageS("ctrl", fmt.Sprintf("siteID=%d enAttenteSC=%v", o.siteID, o.enAttenteSC))
+	affichage.AffichageS("ctrl", fmt.Sprintf("sitesExistants=%v", o.sitesExistants))
+	affichage.AffichageS("ctrl", fmt.Sprintf("fileAttente=%v", o.fileAttente.GetTab()))
+}
+
+// TraiterMessage détermine l'origine d'un message (application, réseau ou net)
 // et délègue son traitement à la fonction appropriée.
 func (o *Orchestrateur) TraiterMessage(msg string) {
+	// Messages NET (texte brut), par ex. "NET_AJOUT:5"
+	if strings.HasPrefix(msg, "NET_") {
+		o.traiterMessageNet(msg)
+		return
+	}
+
+	// Messages formatés clé=valeur
 	m := ParserMessage(msg)
 
-	if m.EstMessageControle() {
+	if m.EstMessageReseau() {
 		o.traiterMessageReseau(m)
 	} else {
 		o.traiterMessageApp(msg)
 	}
+}
+
+// traiterMessageNet traite les messages de gestion dynamique du réseau (ajout/suppression de sites).
+// Reconnaît les commandes : NET_AJOUT:id et NET_SUPPRIMER:id
+func (o *Orchestrateur) traiterMessageNet(msg string) {
+	msg = strings.TrimSpace(msg)
+
+	if strings.HasPrefix(msg, "NET_AJOUT:") {
+		// Exemple: "NET_AJOUT:5"
+		idStr := strings.TrimPrefix(msg, "NET_AJOUT:")
+		id, err := strconv.Atoi(idStr)
+		if err != nil {
+			affichage.AffichageE("ctrl", fmt.Sprintf("NET_AJOUT invalide: %s", msg))
+			return
+		}
+		o.surAjoutSiteNet(id)
+		return
+	}
+
+	if strings.HasPrefix(msg, "NET_SUPPRIMER:") {
+		// Exemple: "NET_SUPPRIMER:3"
+		idStr := strings.TrimPrefix(msg, "NET_SUPPRIMER:")
+		id, err := strconv.Atoi(idStr)
+		if err != nil {
+			affichage.AffichageE("ctrl", fmt.Sprintf("NET_SUPPRIMER invalide: %s", msg))
+			return
+		}
+		o.surSuppressionSiteNet(id)
+		return
+	}
+
+	// Autres messages NET éventuels à ajouter plus tard
+	affichage.AffichageW("ctrl", fmt.Sprintf("message NET inconnu: %s", msg))
+}
+
+func (o *Orchestrateur) surAjoutSiteNet(nouveauSiteID int) {
+	o.fileAttente.AjouterSite(nouveauSiteID)
+	o.sitesExistants[nouveauSiteID] = true
+	affichage.AffichageS("ctrl",
+		fmt.Sprintf("ajout du site %d, état de la file : %s", nouveauSiteID, o.fileAttente.GetTab()),
+	)
+}
+
+func (o *Orchestrateur) surSuppressionSiteNet(siteIDASupprimer int) {
+	o.fileAttente.SupprimerSite(siteIDASupprimer)
+	delete(o.sitesExistants, siteIDASupprimer)
+	affichage.AffichageS("ctrl",
+		fmt.Sprintf("suppression du site %d, état de la file : %s", siteIDASupprimer, o.fileAttente.GetTab()),
+	)
 }
 
 // traiterMessageApp traite les messages provenant de l'application locale.
@@ -320,7 +390,7 @@ func (o *Orchestrateur) surUpdateApp(msgApp string) {
 	)
 
 	o.envoyerReseau(msgUpdate)
-	o.snapshot.Bilan += o.nbSites - 1
+	o.snapshot.Bilan += o.nbSitesInitial - 1
 
 	affichage.AffichageI("ctrl", fmt.Sprintf("diffusion [UPDATE] bilan=%d vecteur=%s", o.snapshot.Bilan, vecteurJSON))
 }
@@ -345,7 +415,7 @@ func (o *Orchestrateur) surSnapshot() {
 	o.snapshot.ID++
 	o.snapshot.Couleur = distribues.CouleurRouge
 	o.snapshot.Initiateur = true
-	o.snapshot.NbEtatsAttendus = o.nbSites - 1
+	o.snapshot.NbEtatsAttendus = o.nbSitesInitial - 1
 	o.snapshot.NbMsgAttendus = o.snapshot.Bilan
 	o.snapshot.EtatsRecus = nil
 	o.snapshot.MessagesPrepost = nil

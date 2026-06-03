@@ -49,8 +49,8 @@ func (m *Message) TrouverValeur(key string) string {
 	return ""
 }
 
-// EstMessageControle vérifie si c'est un message de contrôle (réseau)
-func (m *Message) EstMessageControle() bool {
+// EstMessageReseau vérifie si c'est un message de réseau
+func (m *Message) EstMessageReseau() bool {
 	return m.Champs != nil && m.TrouverValeur("type") != ""
 }
 
