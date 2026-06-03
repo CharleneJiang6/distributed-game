@@ -37,6 +37,7 @@ type SnapshotGlobal struct {
 	ID                    int                         `json:"id"`
 	DateCreation          time.Time                   `json:"date_creation"`
 	SiteInitiateur        int                         `json:"site_initiateur"`
+	SitesActifs           []int                       `json:"sites_actifs"`
 	EtatsLocaux           []EtatLocalSnapshot         `json:"etats_locaux"`
 	MessagesPrepost       []MessagePrepostSnapshot    `json:"messages_prepost"`
 	CoherentVectoriel     bool                        `json:"coherent_vectoriel"`
@@ -146,17 +147,18 @@ func (s *Snapshot) AjouterPrepost(prepost MessagePrepostSnapshot) {
 
 // Termine indique si le snapshot global est complet.
 func (s *Snapshot) Termine() bool {
-	return s.Initiateur && s.NbEtatsAttendus == 0 && s.NbMsgAttendus <= 0 // y a un bug ou ca devient negatif
+	return s.Initiateur && s.NbEtatsAttendus == 0 && s.NbMsgAttendus <= 0
 }
 
 // ConstruireGlobal construit le résultat JSON final.
-func (s *Snapshot) ConstruireGlobal(siteInitiateur int) SnapshotGlobal {
+func (s *Snapshot) ConstruireGlobal(siteInitiateur int, sitesActifs []int) SnapshotGlobal {
 	anomalies := VerifierCoherenceVectorielle(s.EtatsRecus)
 
 	return SnapshotGlobal{
 		ID:                    s.ID,
 		DateCreation:          time.Now(),
 		SiteInitiateur:        siteInitiateur,
+		SitesActifs:           sitesActifs,
 		EtatsLocaux:           s.EtatsRecus,
 		MessagesPrepost:       s.MessagesPrepost,
 		CoherentVectoriel:     len(anomalies) == 0,

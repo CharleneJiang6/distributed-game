@@ -20,6 +20,19 @@ func (hv *HorlogeVectorielle) Incrementer(siteID int) {
 	hv.valeurs[siteID]++
 }
 
+// AjouterSite ajoute une composante pour un nouveau site.
+// Si le site existe déjà, sa valeur est conservée.
+func (hv *HorlogeVectorielle) AjouterSite(siteID int) {
+	if _, existe := hv.valeurs[siteID]; !existe {
+		hv.valeurs[siteID] = 0
+	}
+}
+
+// SupprimerSite retire la composante d'un site supprimé.
+func (hv *HorlogeVectorielle) SupprimerSite(siteID int) {
+	delete(hv.valeurs, siteID)
+}
+
 // GetValeurs retourne la valeur pour un site.
 func (hv *HorlogeVectorielle) GetValeurs(siteID int) int {
 	return hv.valeurs[siteID]

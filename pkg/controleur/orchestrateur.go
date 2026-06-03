@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"sr05_projet/pkg/affichage"
 	"sr05_projet/pkg/controleur/distribues"
 	"strconv"
@@ -77,6 +78,28 @@ func (o *Orchestrateur) DebugEtat() {
 	affichage.AffichageS("ctrl", fmt.Sprintf("fileAttente=%v", o.fileAttente.GetTab()))
 }
 
+// nbSitesActifs retourne le nombre de sites actuellement connus.
+func (o *Orchestrateur) nbSitesActifs() int {
+	return len(o.sitesExistants)
+}
+
+// sitesActifs retourne la liste triée des sites actuellement connus.
+func (o *Orchestrateur) sitesActifs() []int {
+	sites := make([]int, 0, len(o.sitesExistants))
+
+	for siteID := range o.sitesExistants {
+		sites = append(sites, siteID)
+	}
+
+	sort.Ints(sites)
+	return sites
+}
+
+// snapshotEnCours indique si la topologie ne doit pas être modifiée.
+func (o *Orchestrateur) snapshotEnCours() bool {
+	return o.snapshot != nil && o.snapshot.EstRouge()
+}
+
 // TraiterMessage détermine l'origine d'un message (application, réseau ou net)
 // et délègue son traitement à la fonction appropriée.
 func (o *Orchestrateur) TraiterMessage(msg string) {
@@ -130,18 +153,65 @@ func (o *Orchestrateur) traiterMessageNet(msg string) {
 }
 
 func (o *Orchestrateur) surAjoutSiteNet(nouveauSiteID int) {
+	if o.snapshotEnCours() {
+		affichage.AffichageW("ctrl",
+			fmt.Sprintf("ajout du site %d refusé: snapshot en cours", nouveauSiteID),
+		)
+		return
+	}
+
+	if o.sitesExistants[nouveauSiteID] {
+		affichage.AffichageW("ctrl",
+			fmt.Sprintf("ajout ignoré: le site %d existe déjà", nouveauSiteID),
+		)
+		return
+	}
+
 	o.fileAttente.AjouterSite(nouveauSiteID)
+	o.vecteur.AjouterSite(nouveauSiteID)
 	o.sitesExistants[nouveauSiteID] = true
+
 	affichage.AffichageS("ctrl",
-		fmt.Sprintf("ajout du site %d, état de la file : %s", nouveauSiteID, o.fileAttente.GetTab()),
+		fmt.Sprintf("ajout du site %d, sites actifs=%v, état de la file : %s",
+			nouveauSiteID,
+			o.sitesActifs(),
+			o.fileAttente.GetTab(),
+		),
 	)
 }
 
 func (o *Orchestrateur) surSuppressionSiteNet(siteIDASupprimer int) {
+	if o.snapshotEnCours() {
+		affichage.AffichageW("ctrl",
+			fmt.Sprintf("suppression du site %d refusée: snapshot en cours", siteIDASupprimer),
+		)
+		return
+	}
+
+	if siteIDASupprimer == o.siteID {
+		affichage.AffichageW("ctrl",
+			fmt.Sprintf("suppression ignorée: le site courant %d ne peut pas se supprimer lui-même", siteIDASupprimer),
+		)
+		return
+	}
+
+	if !o.sitesExistants[siteIDASupprimer] {
+		affichage.AffichageW("ctrl",
+			fmt.Sprintf("suppression ignorée: le site %d n'existe pas", siteIDASupprimer),
+		)
+		return
+	}
+
 	o.fileAttente.SupprimerSite(siteIDASupprimer)
+	o.vecteur.SupprimerSite(siteIDASupprimer)
 	delete(o.sitesExistants, siteIDASupprimer)
+
 	affichage.AffichageS("ctrl",
-		fmt.Sprintf("suppression du site %d, état de la file : %s", siteIDASupprimer, o.fileAttente.GetTab()),
+		fmt.Sprintf("suppression du site %d, sites actifs=%v, état de la file : %s",
+			siteIDASupprimer,
+			o.sitesActifs(),
+			o.fileAttente.GetTab(),
+		),
 	)
 }
 
@@ -318,6 +388,13 @@ func (o *Orchestrateur) surEtatSnapshot(m *Message, srcSite int) {
 		return
 	}
 
+	if !o.sitesExistants[srcSite] {
+		affichage.AffichageW("ctrl",
+			fmt.Sprintf("SNAPSHOT_ETAT ignoré: site %d inconnu ou supprimé", srcSite),
+		)
+		return
+	}
+
 	if vecteurMsg := m.TrouverValeur("vecteur"); vecteurMsg != "" {
 		vecteurRecu, err := distribues.DepuisJSON(vecteurMsg)
 		if err != nil {
@@ -390,7 +467,7 @@ func (o *Orchestrateur) surUpdateApp(msgApp string) {
 	)
 
 	o.envoyerReseau(msgUpdate)
-	o.snapshot.Bilan += o.nbSitesInitial - 1
+	o.snapshot.Bilan += o.nbSitesActifs() - 1
 
 	affichage.AffichageI("ctrl", fmt.Sprintf("diffusion [UPDATE] bilan=%d vecteur=%s", o.snapshot.Bilan, vecteurJSON))
 }
@@ -415,7 +492,7 @@ func (o *Orchestrateur) surSnapshot() {
 	o.snapshot.ID++
 	o.snapshot.Couleur = distribues.CouleurRouge
 	o.snapshot.Initiateur = true
-	o.snapshot.NbEtatsAttendus = o.nbSitesInitial - 1
+	o.snapshot.NbEtatsAttendus = o.nbSitesActifs() - 1
 	o.snapshot.NbMsgAttendus = o.snapshot.Bilan
 	o.snapshot.EtatsRecus = nil
 	o.snapshot.MessagesPrepost = nil
@@ -453,6 +530,19 @@ func (o *Orchestrateur) traiterMessageReseau(m *Message) {
 	srcSite, _ := strconv.Atoi(srcSiteStr)
 	// On ignore les messages que l'on a sois même émis (ils ont fait le tour du réseau)
 	if srcSite == o.siteID {
+		return
+	}
+
+	srcSite, _ = strconv.Atoi(srcSiteStr)
+	// On ignore les messages que l'on a sois même émis (ils ont fait le tour du réseau)
+	if srcSite == o.siteID {
+		return
+	}
+
+	if !o.sitesExistants[srcSite] {
+		affichage.AffichageW("ctrl",
+			fmt.Sprintf("message réseau ignoré: site source %d inconnu ou supprimé", srcSite),
+		)
 		return
 	}
 
@@ -624,7 +714,7 @@ func (o *Orchestrateur) verifierFinSnapshot() {
 		return
 	}
 
-	global := o.snapshot.ConstruireGlobal(o.siteID)
+	global := o.snapshot.ConstruireGlobal(o.siteID, o.sitesActifs())
 
 	donnees, err := json.MarshalIndent(global, "", "  ")
 	if err != nil {
@@ -640,6 +730,8 @@ func (o *Orchestrateur) verifierFinSnapshot() {
 	}
 
 	affichage.AffichageS("ctrl", fmt.Sprintf("snapshot global terminé: %s", nomFichier))
+
+	o.snapshot = distribues.NewSnapshot()
 }
 
 // surUPDATE traite la réception d'une mise à jour de l'état répliqué.
