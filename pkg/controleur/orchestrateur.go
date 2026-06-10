@@ -22,6 +22,7 @@ type Orchestrateur struct {
 	nbSitesInitial int                      // Nombre total de sites initial dans le réseau
 	fileAttente    *distribues.FileRepartie // Gestionnaire de la file d'attente répartie
 	enAttenteSC    bool                     // Indique si une goroutine attend l'autorisation d'entrée en SC
+	ajoutSite      bool                     // Indique si un processus d'ajout est en cours
 	snapshot       *distribues.Snapshot
 	vecteur        *distribues.HorlogeVectorielle
 	sitesExistants map[int]bool // Suivi des sites connus (pour gestion dynamique)
@@ -103,48 +104,57 @@ func (o *Orchestrateur) snapshotEnCours() bool {
 // TraiterMessage détermine l'origine d'un message (application, réseau ou net)
 // et délègue son traitement à la fonction appropriée.
 func (o *Orchestrateur) TraiterMessage(msg string) {
-	// Messages NET (texte brut), par ex. "NET_AJOUT:5"
-	if strings.HasPrefix(msg, "NET_") {
-		o.traiterMessageNet(msg)
-		return
-	}
-
-	// Messages formatés clé=valeur
+	// Messages formatés clé=valeur (si applicable)
 	m := ParserMessage(msg)
 
 	if m.EstMessageReseau() {
 		o.traiterMessageReseau(m)
+	} else if m.EstMessageNet() {
+		o.traiterMessageNet(msg)
 	} else {
 		o.traiterMessageApp(msg)
 	}
 }
 
 // traiterMessageNet traite les messages de gestion dynamique du réseau (ajout/suppression de sites).
-// Reconnaît les commandes : NET_AJOUT:id et NET_SUPPRIMER:id
 func (o *Orchestrateur) traiterMessageNet(msg string) {
-	msg = strings.TrimSpace(msg)
+	msgBrut := strings.TrimSpace(msg)
+	msg = strings.Replace(msgBrut, "NET_", "", -1)
 
-	if strings.HasPrefix(msg, "NET_AJOUT:") {
-		// Exemple: "NET_AJOUT:5"
-		idStr := strings.TrimPrefix(msg, "NET_AJOUT:")
+	if msg == "DEMAJOUTOK" {
+		affichage.AffichageW("ctrl",
+			fmt.Sprintf("site %d a recu: DEMAJOUTOK", o.siteID),
+		)
+		affichage.AffichageI("ctrl", "envoi 'DEMAJOUTOK' vers l'AP")
+		o.envoyerApp("AccepteAjout")
+		return
+	}
+
+	if strings.HasPrefix(msg, "AJOUT_") {
+		// Exemple: "AJOUT_5"
+		idStr := strings.TrimPrefix(msg, "AJOUT_")
 		id, err := strconv.Atoi(idStr)
 		if err != nil {
 			affichage.AffichageE("ctrl", fmt.Sprintf("NET_AJOUT invalide: %s", msg))
 			return
 		}
-		o.surAjoutSiteNet(id)
+		o.surAjoutSiteNet(id) // mettre à jour la file et le vecteur
+		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v à l'APP", msg))
+		o.envoyerApp(msg) // pour que l'APP mette à jour l'état de son réplicat de la ressource commune
 		return
 	}
 
-	if strings.HasPrefix(msg, "NET_SUPPRIMER:") {
-		// Exemple: "NET_SUPPRIMER:3"
-		idStr := strings.TrimPrefix(msg, "NET_SUPPRIMER:")
+	if strings.HasPrefix(msg, "SUPPRIMER_") {
+		// Exemple: "SUPPRIMER_3"
+		idStr := strings.TrimPrefix(msg, "SUPPRIMER_")
 		id, err := strconv.Atoi(idStr)
 		if err != nil {
 			affichage.AffichageE("ctrl", fmt.Sprintf("NET_SUPPRIMER invalide: %s", msg))
 			return
 		}
 		o.surSuppressionSiteNet(id)
+		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v à l'APP", msg))
+		o.envoyerApp(msg) // pour que l'APP mette à jour l'état de son réplicat de la ressource commune
 		return
 	}
 
@@ -240,6 +250,15 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 		msgApp := strings.TrimPrefix(msg, Update)
 		o.surUpdateApp(msgApp)
 
+	// Traitement des messages concernant ajout/suppression de joueurs
+	case msg == "demandeAjout": // demande préliminaire pour pouvoir avoir le droit d'effectuer un ajout
+		o.ajoutSite = true
+		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
+		o.envoyerReseau("CTL:DEMAJOUT")
+
+	case msg == "Ajout": // après l'action précédente, cette demande-ci demande à ajouter effectivement
+		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
+		o.envoyerReseau("AJOUT")
 	default:
 		//affichage.AffichageI("app→ctrl", fmt.Sprintf("Filtre message vers controleur: %s", msg))
 	}
@@ -327,6 +346,11 @@ func (o *Orchestrateur) attendreAutorisationSC() {
 // surFinSC traite la fin de section critique de l'application.
 // Enregistre la libération localement et diffuse un message au réseau.
 func (o *Orchestrateur) surFinSC() {
+	if o.ajoutSite {
+		affichage.AffichageI("ctrl", "fin du processus d'ajout de site")
+		o.ajoutSite = false // réinitialiser le flag pour le prochain ajout
+	}
+
 	affichage.AffichageI("ctrl", "réception [finSC] de l'app")
 
 	estampille := o.fileAttente.LibererSC(o.siteID)
@@ -521,6 +545,7 @@ func (o *Orchestrateur) surSnapshot() {
 // traiterMessageReseau traite les messages provenant du réseau.
 // Filtre les messages émis par le site local et délègue le traitement
 // selon le type de message (REQ, ACK, REL, UPDATE, SNAPSHOT).
+// Traite également les messages d'ajout/suppression de nouveaux joueurs.
 func (o *Orchestrateur) traiterMessageReseau(m *Message) {
 	srcSiteStr := m.TrouverValeur("src")
 	if srcSiteStr == "" {
@@ -528,13 +553,13 @@ func (o *Orchestrateur) traiterMessageReseau(m *Message) {
 	}
 
 	srcSite, _ := strconv.Atoi(srcSiteStr)
-	// On ignore les messages que l'on a sois même émis (ils ont fait le tour du réseau)
+	// On ignore les messages que l'on a soi-même émis (ils ont fait le tour du réseau)
 	if srcSite == o.siteID {
 		return
 	}
 
 	srcSite, _ = strconv.Atoi(srcSiteStr)
-	// On ignore les messages que l'on a sois même émis (ils ont fait le tour du réseau)
+	// On ignore les messages que l'on a soi-même émis (ils ont fait le tour du réseau)
 	if srcSite == o.siteID {
 		return
 	}
@@ -732,6 +757,13 @@ func (o *Orchestrateur) verifierFinSnapshot() {
 	affichage.AffichageS("ctrl", fmt.Sprintf("snapshot global terminé: %s", nomFichier))
 
 	o.snapshot = distribues.NewSnapshot()
+
+	// Pour l'ajout d'un nouveau site
+	if o.ajoutSite {
+		snapshotJSON, _ := json.Marshal(fmt.Sprintf("snapshot_%d_site_%d.json", o.snapshot.ID, o.siteID))
+		affichage.AffichageI("ctrl", "envoi 'CTL:SNAPSHOTDONE' au réseau avec données Snapshot")
+		o.envoyerReseau("CTL:SNAPSHOTDONE" + string(snapshotJSON))
+	}
 }
 
 // surUPDATE traite la réception d'une mise à jour de l'état répliqué.

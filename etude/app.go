@@ -107,9 +107,9 @@ func main() {
 						if min == idStr {
 							etatElection = Elu
 							if ajout {
-								fmt.Fprintln(os.Stdout, "DEMAJOUTOK")
+								fmt.Fprintln(os.Stdout, "NET_DEMAJOUTOK")
 							} else if suppr {
-								fmt.Fprintln(os.Stdout, "DEMSUPPROK")
+								fmt.Fprintln(os.Stdout, "NET_DEMSUPPROK")
 							} else {
 								fmt.Fprintln(os.Stderr, "DEMCHANGE but not in add/remove process")
 							}
