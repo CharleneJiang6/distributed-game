@@ -56,6 +56,8 @@ while read -r commande source destinataire; do
                 kill -HUP $pid_routage
             else
                 echo "Aucun processus de routage trouvé pour $source ERREUR"
+                #retourner l'erreur à la source
+                echo "SHELL:AJOUT_ERREUR" > /tmp/entree_net_$source
                 continue
             fi
 
@@ -72,11 +74,13 @@ while read -r commande source destinataire; do
             cat /tmp/sortie_net_$nouveau_numero | tee /tmp/entree_net_$numero_ancien_fils &
             eval "PID${nouveau_numero}=$!"
             echo "Site $nouveau_numero ajouté au réseau avec succès, connecté à $source et a pour fils $numero_ancien_fils"
+            echo "SHELL:AJOUT_${nouveau_numero}_OK" > /tmp/entree_net_$source
             ;;
         "SUPPRIMER")
             echo "Tentative de suppression de $destinataire du réseau"
             if [ -z "$destinataire" ]; then
                 echo "Aucun destinataire spécifié pour la suppression"
+                echo "SHELL:SUPPRIMER_ERREUR" > /tmp/entree_net_$source
                 continue
             fi
             #si le destinataire est -1, cela signifie que nous devons supprimer le site parent de la source (panne)
@@ -101,6 +105,7 @@ while read -r commande source destinataire; do
                     destinataire=$parent_trouve
                 else
                     echo "ERREUR : Impossible de trouver le parent de $source."
+                    echo "SHELL:SUPPRIMER_${destinataire}_ERREUR" > /tmp/entree_net_$source
                     continue
                 fi
             fi
@@ -116,6 +121,7 @@ while read -r commande source destinataire; do
                 echo "Enfant de $destinataire: $enfant"
             else
                 echo "Aucun processus de routage trouvé pour $destinataire ERREUR"
+                echo "SHELL:SUPPRIMER_${destinataire}_ERREUR" > /tmp/entree_net_$source
                 continue
             fi  
 
@@ -145,7 +151,7 @@ while read -r commande source destinataire; do
             kill -HUP $pid_fils 2>/dev/null
             kill -HUP $pid_parent 2>/dev/null
 
-            #reconnexion du parent au fils de la source
+            #reconnexion du parent au fils de la destination supprimée
             if [ -n "$parent" ] && [ -n "$enfant" ]; then
                 echo "Reconnexion du parent $parent au fils $enfant"
                 cat /tmp/sortie_net_$parent | tee /tmp/entree_net_$enfant &
@@ -155,9 +161,11 @@ while read -r commande source destinataire; do
             fi
             #destruction des pipes du site supprimé
             \rm -f /tmp/entree_net_$destinataire /tmp/sortie_net_$destinataire
+            echo "SHELL:SUPPRIMER_${destinataire}_OK" > /tmp/entree_net_$source
             ;;
         *)
             echo "Commande inconnue: $commande"
             ;;
+
     esac
  done <> "$pipe_controle_reseau"
