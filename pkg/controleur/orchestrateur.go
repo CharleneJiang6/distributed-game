@@ -122,10 +122,8 @@ func (o *Orchestrateur) traiterMessageNet(msg string) {
 	msg = strings.Replace(msgBrut, "NET_", "", -1)
 
 	if msg == "DEMAJOUTOK" {
-		affichage.AffichageW("ctrl",
-			fmt.Sprintf("site %d a recu: DEMAJOUTOK", o.siteID),
-		)
-		affichage.AffichageI("ctrl", "envoi 'DEMAJOUTOK' vers l'AP")
+		affichage.AffichageI("ctrl", fmt.Sprintf("site %d a recu: DEMAJOUTOK", o.siteID))
+		affichage.AffichageI("ctrl", "envoi 'AccepteAjout' vers l'APP")
 		o.envoyerApp("AccepteAjout")
 		return
 	}
@@ -141,6 +139,13 @@ func (o *Orchestrateur) traiterMessageNet(msg string) {
 		o.surAjoutSiteNet(id) // mettre à jour la file et le vecteur
 		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v à l'APP", msg))
 		o.envoyerApp(msg) // pour que l'APP mette à jour l'état de son réplicat de la ressource commune
+		return
+	}
+
+	if msg == "DEMSUPPROK" {
+		affichage.AffichageI("ctrl", fmt.Sprintf("site %d a recu: DEMSUPPROK", o.siteID))
+		affichage.AffichageI("ctrl", "envoi 'AccepteSuppression' vers l'APP")
+		o.envoyerApp("AccepteSuppression")
 		return
 	}
 
@@ -250,7 +255,7 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 		msgApp := strings.TrimPrefix(msg, Update)
 		o.surUpdateApp(msgApp)
 
-	// Traitement des messages concernant ajout/suppression de joueurs
+	// Traitement des messages concernant ajout d'un joueur
 	case msg == "demandeAjout": // demande préliminaire pour pouvoir avoir le droit d'effectuer un ajout
 		o.ajoutSite = true
 		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
@@ -259,6 +264,21 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 	case msg == "Ajout": // après l'action précédente, cette demande-ci demande à ajouter effectivement
 		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
 		o.envoyerReseau("AJOUT")
+
+	// Traitement des messages concernant suppression d'un joueur
+	case msg == "demandeSuppression": // demande préliminaire pour pouvoir avoir le droit d'effectuer un ajout
+		o.ajoutSite = true
+		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
+		o.envoyerReseau("CTL:DEMSUPPR")
+
+	case msg == "Suppression": // après l'action précédente, cette demande-ci demande à ajouter effectivement
+		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
+		o.envoyerReseau("SUPPR")
+
+	// Traitement des messages concernant l'abandon d'un joueur
+	case msg == "Partir": // après l'action précédente, cette demande-ci demande à ajouter effectivement
+		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
+		o.envoyerReseau("PARTIR")
 	default:
 		//affichage.AffichageI("app→ctrl", fmt.Sprintf("Filtre message vers controleur: %s", msg))
 	}
