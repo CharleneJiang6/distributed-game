@@ -17,7 +17,7 @@ trap nettoyer INT QUIT TERM
 echo "COMPILATION"
 go build -o controleur ./cmd/controleur
 go build -o application ./cmd/application
-go build -o ./etude/net ./etude/net
+go build -o ./etude/net ./etude/net.go
 echo "Compilation réussie"
 
 #creation du réseau initial dans le même environnement

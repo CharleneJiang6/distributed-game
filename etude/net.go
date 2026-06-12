@@ -25,10 +25,10 @@ func main() {
 	}
 	defer appVersShell.Close()
 
-	// Canal SHELL → APP : /tmp/pipe_controle_shell  (lecture)
-	shellVersApp, err := os.OpenFile("/tmp/pipe_controle_shell", os.O_RDWR, 0)
+	// Canal SHELL → APP : /tmp/pipe_controle_reseau  (lecture)
+	shellVersApp, err := os.OpenFile("/tmp/pipe_controle_reseau", os.O_RDWR, 0)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[%s] Impossible d'ouvrir pipe_controle_shell: %v\n", idStr, err)
+		fmt.Fprintf(os.Stderr, "[%s] Impossible d'ouvrir pipe_controle_reseau: %v\n", idStr, err)
 		os.Exit(1)
 	}
 	defer shellVersApp.Close()
