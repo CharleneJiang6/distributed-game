@@ -59,6 +59,11 @@ func (m *Message) EstMessageNet() bool {
 	return m.Champs == nil && strings.HasPrefix(m.Brut, "NET_")
 }
 
+// EstMessageControle vérifie si c'est un message de contrôle (réseau)
+func (m *Message) EstMessageControle() bool {
+	return m.Champs != nil && m.TrouverValeur("type") != ""
+}
+
 // FormaterMessage crée un message de contrôle formaté
 // Exemple: FormaterMessage("type", "REQ", "hlg", "42", "src", "1")
 // Produit: ,=type=REQ,=hlg=42,=src=1
