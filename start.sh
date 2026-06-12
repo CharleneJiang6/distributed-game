@@ -89,13 +89,13 @@ while read -r commande source destinataire; do
             #cablage local du nouveau site avec son controleur
             cat /tmp/out_A$nouveau_numero > /tmp/in_C$nouveau_numero &
             eval "PID_APP_CTR${nouveau_numero}=$!"
-            cat /tmp/out_C$nouveau_numero | tee /tmp/in_A$nouveau_numero > /tmp/entree_net_$nouveau_numero &
+            cat /tmp/out_C$nouveau_numero | tee /tmp/in_A$nouveau_numero > /tmp/entree_net_$nouveau_numero  &
             eval "PID_LOCAL${nouveau_numero}=$!"
             #envoi de la source au nouveau site
-            cat /tmp/sortie_net_$source | tee /tmp/entree_net_$nouveau_numero &
+            cat /tmp/sortie_net_$source | tee /tmp/entree_net_$nouveau_numero & > /tmp/in_C$source &
             eval "PID${source}=$!"
             echo "Connexion du fils de $source au nouveau site "
-            cat /tmp/sortie_net_$nouveau_numero | tee /tmp/entree_net_$numero_ancien_fils &
+            cat /tmp/sortie_net_$nouveau_numero | tee /tmp/entree_net_$numero_ancien_fils > /tmp/in_C$nouveau_numero &
             eval "PID${nouveau_numero}=$!"
             echo "Site $nouveau_numero ajouté au réseau avec succès, connecté à $source et a pour fils $numero_ancien_fils"
             #retour de la confirmation à la source
@@ -203,7 +203,7 @@ while read -r commande source destinataire; do
             #reconnexion du parent au fils de la destination supprimée
             if [ -n "$parent" ] && [ -n "$enfant" ]; then
                 echo "Reconnexion du parent $parent au fils $enfant"
-                cat /tmp/sortie_net_$parent | tee /tmp/entree_net_$enfant &
+                cat /tmp/sortie_net_$parent | tee /tmp/entree_net_$enfant > /tmp/in_C$parent &
                 eval "PID${parent}=$!"
             else
                 echo "Erreur lors de la reconnexion: parent ou enfant non trouvé"

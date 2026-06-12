@@ -41,14 +41,14 @@ PID_NET2=$!
 PID_APP3=$!
 ./controleur -site=3 -nbsites=4 < /tmp/in_C3 > /tmp/out_C3 &
 PID_CTR3=$!
-./etude/net "3" "demande d'admission" < /tmp/entree_net_3 > /tmp/sortie_net_3 &
+./etude/net "3" < /tmp/entree_net_3 > /tmp/sortie_net_3 &
 PID_NET3=$!
 
 ./application -n 4 -port 8084 < /tmp/in_A4 > /tmp/out_A4 &
 PID_APP4=$!
 ./controleur -site=4 -nbsites=4 < /tmp/in_C4 > /tmp/out_C4 &
 PID_CTR4=$!
-./etude/net "4" "demande d'admission" < /tmp/entree_net_4 > /tmp/sortie_net_4 &
+./etude/net "4" < /tmp/entree_net_4 > /tmp/sortie_net_4 &
 PID_NET4=$!
 
 sleep 1
@@ -87,14 +87,14 @@ PID_LOCAL4=$!
 
 
 # Connexion des noeuds
-cat /tmp/sortie_net_1 | tee /tmp/entree_net_2 &
+cat /tmp/sortie_net_1 | tee /tmp/entree_net_2 > /tmp/in_C1 &
 PID1=$!
 
-cat /tmp/sortie_net_2 | tee /tmp/entree_net_3 &
+cat /tmp/sortie_net_2 | tee /tmp/entree_net_3 > /tmp/in_C2 &
 PID2=$!
 
-cat /tmp/sortie_net_3 | tee /tmp/entree_net_4 &
+cat /tmp/sortie_net_3 | tee /tmp/entree_net_4 > /tmp/in_C3 &
 PID3=$!
 
-cat /tmp/sortie_net_4 | tee /tmp/entree_net_1 &
+cat /tmp/sortie_net_4 | tee /tmp/entree_net_1 > /tmp/in_C4 &
 PID4=$!
