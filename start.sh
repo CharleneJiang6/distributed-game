@@ -3,7 +3,9 @@
 #nettoyage des processus et des fichiers temporaires en cas d'interruption
 nettoyer() {
   echo "Nettoyage..."
-  killall app 2>/dev/null
+  killall application 2>/dev/null
+  killall controleur 2>/dev/null
+  killall net 2>/dev/null
   killall tee 2>/dev/null
   killall cat 2>/dev/null
   \rm -f /tmp/entree* /tmp/sortie* /tmp/pipe_controle_reseau /tmp/in_* /tmp/out_*
