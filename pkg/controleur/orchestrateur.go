@@ -104,13 +104,13 @@ func (o *Orchestrateur) snapshotEnCours() bool {
 // TraiterMessage détermine l'origine d'un message (application, réseau ou net)
 // et délègue son traitement à la fonction appropriée.
 func (o *Orchestrateur) TraiterMessage(msg string) {
-	// Messages formatés clé=valeur (si applicable)
+	if strings.HasPrefix(msg, "NET:") {
+		return
+	}
 	m := ParserMessage(msg)
 
-	if m.EstMessageReseau() {
+	if m.EstMessageControle() {
 		o.traiterMessageReseau(m)
-	} else if m.EstMessageNet() {
-		o.traiterMessageNet(msg)
 	} else {
 		o.traiterMessageApp(msg)
 	}
@@ -259,7 +259,7 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 	case msg == "demandeAjout": // demande préliminaire pour pouvoir avoir le droit d'effectuer un ajout
 		o.ajoutSite = true
 		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
-		o.envoyerReseau("CTL:DEMAJOUT")
+		o.envoyerReseau("DEMAJOUT")
 
 	case msg == "Ajout": // après l'action précédente, cette demande-ci demande à ajouter effectivement
 		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
@@ -269,7 +269,7 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 	case msg == "demandeSuppression": // demande préliminaire pour pouvoir avoir le droit d'effectuer un ajout
 		o.ajoutSite = true
 		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
-		o.envoyerReseau("CTL:DEMSUPPR")
+		o.envoyerReseau("DEMSUPPR")
 
 	case msg == "Suppression": // après l'action précédente, cette demande-ci demande à ajouter effectivement
 		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
