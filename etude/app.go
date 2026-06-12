@@ -37,14 +37,6 @@ func main() {
 	}
 	defer appVersShell.Close()
 
-	// Canal SHELL → APP : /tmp/pipe_controle_shell  (lecture)
-	shellVersApp, err := os.OpenFile("/tmp/pipe_controle_shell", os.O_RDWR, 0)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "[%s] Impossible d'ouvrir pipe_controle_shell: %v\n", idStr, err)
-		os.Exit(1)
-	}
-	defer shellVersApp.Close()
-
 	in := make(chan string, 32)
 
 	// Goroutine 1 : lecture réseau et CTL (stdin)
@@ -131,7 +123,7 @@ func main() {
 
 			case strings.HasPrefix(msg, "NET:AJOUT_"):
 				if !strings.HasSuffix(msg, idStr) {
-					fmt.Fprintln(os.Stdout, "NET:"+msg[4:])
+					fmt.Fprintln(os.Stdout, msg)
 					fmt.Fprintln(os.Stdout, msg[4:])
 				}
 				etatElection = NonDefini
@@ -139,7 +131,7 @@ func main() {
 
 			case strings.HasPrefix(msg, "NET:SUPPRIMER_"):
 				if !strings.HasSuffix(msg, idStr) {
-					fmt.Fprintln(os.Stdout, "NET:"+msg[4:])
+					fmt.Fprintln(os.Stdout, msg)
 					fmt.Fprintln(os.Stdout, msg[4:])
 				}
 				etatElection = NonDefini

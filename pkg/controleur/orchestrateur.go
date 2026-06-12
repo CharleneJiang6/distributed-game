@@ -66,6 +66,9 @@ func (o *Orchestrateur) Demarrer() {
 // TraiterMessage détermine l'origine d'un message (application ou réseau)
 // et délègue son traitement à la fonction appropriée.
 func (o *Orchestrateur) TraiterMessage(msg string) {
+	if strings.HasPrefix(msg, "NET:") {
+		return
+	}
 	m := ParserMessage(msg)
 
 	if m.EstMessageControle() {
