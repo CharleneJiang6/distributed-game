@@ -85,7 +85,7 @@ while read -r commande source destinataire; do
            
             ./etude/net "$nouveau_numero" < /tmp/entree_net_$nouveau_numero > /tmp/sortie_net_$nouveau_numero &
             eval "PID_NET${nouveau_numero}=$!"
-
+ws
             #cablage local du nouveau site avec son controleur
             cat /tmp/out_A$nouveau_numero > /tmp/in_C$nouveau_numero &
             eval "PID_APP_CTR${nouveau_numero}=$!"
@@ -212,6 +212,9 @@ while read -r commande source destinataire; do
            \rm -f /tmp/entree_net_$destinataire /tmp/sortie_net_$destinataire /tmp/in_A$destinataire /tmp/out_A$destinataire /tmp/in_C$destinataire /tmp/out_C$destinataire
             if [ "$source" != "$destinataire" ]; then
                 echo "SHELL:SUPPRIMER_${destinataire}_OK" > /tmp/entree_net_$source
+            fi
+            if [ "$source" == "$destinataire" ]; then
+                echo "SHELL:SUPPRIMER_${destinataire}_OK" > /tmp/entree_net_$enfant
             fi
             ;;
         *)
