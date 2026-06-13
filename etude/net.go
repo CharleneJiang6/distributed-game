@@ -82,7 +82,6 @@ func main() {
 				candidatID := msg[len("NET:DEMCHANGE_"):]
 				switch etatElection {
 				case NonDefini:
-					// On devient candidat et on ajoute ce candidat à notre liste
 					etatElection = Perdu
 					listeCandidats = []string{}
 					fmt.Fprintf(os.Stdout, "NET:DEMCHANGE_%s\n", candidatID)
@@ -99,9 +98,9 @@ func main() {
 						if min == idStr {
 							etatElection = Elu
 							if ajout {
-								fmt.Fprintln(os.Stdout, "DEMAJOUTOK")
+								fmt.Fprintln(os.Stdout, "NET_DEMAJOUTOK")
 							} else if suppr {
-								fmt.Fprintln(os.Stdout, "DEMSUPPROK")
+								fmt.Fprintln(os.Stdout, "NET_DEMSUPPROK")
 							} else {
 								fmt.Fprintln(os.Stderr, "DEMCHANGE but not in add/remove process")
 							}
@@ -109,7 +108,7 @@ func main() {
 							etatElection = Perdu
 							ajout = false
 							suppr = false
-							// faire une notif au ctl
+							// faire une notif au ctl si possible
 						}
 					} else {
 						// Nouveau candidat
@@ -188,7 +187,7 @@ func main() {
 				trimmed := strings.TrimPrefix(msg, "SHELL:AJOUT_")
 				newID := strings.TrimSuffix(trimmed, "_OK")
 				fmt.Fprintf(os.Stdout, "NET:AJOUT_%s_%s\n", newID, idStr)
-				fmt.Fprintf(os.Stdout, "AJOUT_%s\n", newID)
+				fmt.Fprintf(os.Stdout, "NET_AJOUT_%s\n", newID)
 				fmt.Fprintf(appVersShell, "finSC\n")
 				ajout = false
 
@@ -196,7 +195,7 @@ func main() {
 				trimmed := strings.TrimPrefix(msg, "SHELL:SUPPRIMER_")
 				delID := strings.TrimSuffix(trimmed, "_OK")
 				fmt.Fprintf(os.Stdout, "NET:SUPPRIMER_%s_%s\n", delID, idStr)
-				fmt.Fprintf(os.Stdout, "SUPPRIMER_%s\n", delID)
+				fmt.Fprintf(os.Stdout, "NET_SUPPRIMER_%s\n", delID)
 				fmt.Fprintf(appVersShell, "finSC\n")
 				suppr = false
 

@@ -106,6 +106,10 @@ func (o *Orchestrateur) TraiterMessage(msg string) {
 	if strings.HasPrefix(msg, "NET:") {
 		return
 	}
+	if strings.HasPrefix(msg, "NET_") {
+		o.traiterMessageNet(msg)
+		return
+	}
 	m := ParserMessage(msg)
 
 	if m.EstMessageControle() {
