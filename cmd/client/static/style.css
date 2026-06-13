@@ -383,6 +383,23 @@ input[type=range] {
   color: var(--bg);
 }
 
+.add-player-btn {
+  border: 1px solid var(--accent-blue);
+  color: var(--accent-blue);
+  background: transparent;
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+.add-player-btn:hover {
+  background: var(--accent-blue);
+  color: var(--bg);
+}
+
 .player-row {
   display: flex;
   align-items: center;

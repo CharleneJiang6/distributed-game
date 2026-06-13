@@ -151,6 +151,11 @@ func (o *Orchestrateur) traiterMessageNet(msg string) {
 		return
 	}
 
+	if strings.HasPrefix(msg, "INSER_") {
+		affichage.AffichageI("ctrl", fmt.Sprintf("site %d a recu la: %s", o.siteID, msg))
+		o.envoyerApp(LoadSnapshotState + msg[6:]) // pour que l'APP mette à jour l'état de son réplicat de la ressource commune
+	}
+
 	if strings.HasPrefix(msg, "SUPPRIMER_") {
 		affichage.AffichageI("ctrl", fmt.Sprintf("site %d a recu: %s", o.siteID, msg))
 		// Exemple: "SUPPRIMER_3"
@@ -171,13 +176,6 @@ func (o *Orchestrateur) traiterMessageNet(msg string) {
 }
 
 func (o *Orchestrateur) surAjoutSiteNet(nouveauSiteID int) {
-	if o.snapshotEnCours() {
-		affichage.AffichageW("ctrl",
-			fmt.Sprintf("ajout du site %d refusé: snapshot en cours", nouveauSiteID),
-		)
-		return
-	}
-
 	if o.sitesExistants[nouveauSiteID] {
 		affichage.AffichageW("ctrl",
 			fmt.Sprintf("ajout ignoré: le site %d existe déjà", nouveauSiteID),

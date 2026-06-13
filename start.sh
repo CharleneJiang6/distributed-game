@@ -87,7 +87,7 @@ while read -r commande source destinataire; do
            
             ./etude/net "$nouveau_numero" < /tmp/entree_net_$nouveau_numero > /tmp/sortie_net_$nouveau_numero &
             eval "PID_NET${nouveau_numero}=$!"
-ws
+
             #cablage local du nouveau site avec son controleur
             cat /tmp/out_A$nouveau_numero > /tmp/in_C$nouveau_numero &
             eval "PID_APP_CTR${nouveau_numero}=$!"

@@ -226,13 +226,17 @@ function surQuitterPartie() {
     journal('Impossible de quitter: WebSocket fermée', 'err');
     return;
   }
+  socketWeb.send(JSON.stringify({ type: 'SUPPRIMER' }));
+  journal('Demande de départ envoyée', 'ok');
+}
 
-  if (!confirm('Voulez-vous vraiment quitter la partie ?')) {
+function surAjouterJoueur() {
+  if (!socketWeb || socketWeb.readyState !== WebSocket.OPEN) {
+    journal('Impossible d\'ajouter un joueur: WebSocket fermée', 'err');
     return;
   }
-
-  socketWeb.send(JSON.stringify({ type: 'Partir' }));
-  journal('Demande de départ envoyée', 'ok');
+  socketWeb.send(JSON.stringify({ type: 'AJOUTER' }));
+  journal('Demande d\'ajout de joueur envoyée', 'ok');
 }
 
 // Gère le clic sur un camp pour la sélection source/destination
@@ -444,6 +448,11 @@ async function initialiser() {
     const quitterBtn = document.getElementById('leave-game-btn');
     if (quitterBtn) {
       quitterBtn.addEventListener('click', surQuitterPartie);
+    }
+
+    const ajouterJoueurBtn = document.getElementById('add-player-btn');
+    if (ajouterJoueurBtn) {
+      ajouterJoueurBtn.addEventListener('click', surAjouterJoueur);
     }
 
     // Initialise l'état local avec les données du serveur

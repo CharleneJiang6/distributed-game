@@ -122,6 +122,7 @@ func main() {
 				}
 
 			case strings.HasPrefix(msg, "NET:AJOUT_"):
+				fmt.Fprintf(os.Stderr, "§§§§§§§§§§§§§§§§§§§§§ NET:AJOUT_%s %v\n", idStr, msg)
 				if !strings.HasSuffix(msg, idStr) {
 					fmt.Fprintln(os.Stdout, msg)
 					msg = msg[:strings.LastIndex(msg, "_")]
@@ -189,6 +190,7 @@ func main() {
 			case strings.HasPrefix(msg, "SHELL:AJOUT_") && strings.HasSuffix(msg, "_OK"):
 				trimmed := strings.TrimPrefix(msg, "SHELL:AJOUT_")
 				newID := strings.TrimSuffix(trimmed, "_OK")
+				fmt.Fprintf(os.Stderr, "!!!!!!!!!!!AJOUT %s %s\n", newID, idStr)
 				fmt.Fprintf(os.Stdout, "NET:AJOUT_%s_%s\n", newID, idStr)
 				fmt.Fprintf(os.Stdout, "NET_AJOUT_%s\n", newID)
 				fmt.Fprintf(os.Stdout, "finSC\n")
@@ -201,6 +203,9 @@ func main() {
 				fmt.Fprintf(os.Stdout, "NET_SUPPRIMER_%s\n", delID)
 				fmt.Fprintf(os.Stdout, "finSC\n")
 				suppr = false
+
+			case strings.HasPrefix(msg, "SHELL:INSER"):
+				fmt.Fprintf(os.Stdout, "NET_"+msg[6:])
 
 			case strings.HasSuffix(msg, "_ERROR"):
 				if ajout || suppr {
