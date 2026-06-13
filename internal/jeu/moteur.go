@@ -91,9 +91,15 @@ func (m *MoteurJeu) traiterActions() {
 	for req := range m.actionChan {
 		affichage.AffichageI("moteur", fmt.Sprintf("Action reçue du client: %s", req.Type))
 
-		if req.Type == "Partir" {
-			m.ecrireControleur("Partir")
+		if req.Type == "demandeSuppression" {
+			m.ecrireControleur("demandeSuppression")
 			affichage.AffichageI("moteur", "demande de départ envoyée au contrôleur")
+			continue
+		}
+
+		if req.Type == "demandeAjout" {
+			m.ecrireControleur("demandeAjout")
+			affichage.AffichageI("moteur", "demande d'ajout envoyée au contrôleur")
 			continue
 		}
 
@@ -125,6 +131,17 @@ func (m *MoteurJeu) traiterActions() {
 			m.ecrireControleur(controleur.Snapshot)
 			m.ecrireControleur(controleur.FinSC)
 			affichage.AffichageI("moteur", "finSC envoyé pour snapshot")
+			continue
+		}
+		if req.Type == "Suppression" {
+			m.ecrireControleur(req.Type)
+			affichage.AffichageI("moteur", "demande de suppression envoyée au contrôleur")
+			continue
+		}
+		if req.Type == "Ajout" {
+			m.ecrireControleur(controleur.Snapshot)
+			m.ecrireControleur(req.Type)
+			affichage.AffichageI("moteur", "demande d'ajout envoyée au contrôleur")
 			continue
 		}
 
@@ -314,7 +331,16 @@ func (m *MoteurJeu) traiterSortieController() {
 			default:
 				affichage.AffichageW("moteur", "debutSC reçu mais personne en attente")
 			}
-
+		case line == "AccepteSuppression":
+			m.actionChan <- types.ActionRequest{
+				Type: "Suppression",
+				J_id: m.joueurID,
+			}
+		case line == "AccepteAjout":
+			m.actionChan <- types.ActionRequest{
+				Type: "Ajout",
+				J_id: m.joueurID,
+			}
 		case line == controleur.SnapshotStateRequest:
 			// Le contrôleur demande l'état courant pour le snapshot local.
 			m.envoyerEtatSnapshotControleur()

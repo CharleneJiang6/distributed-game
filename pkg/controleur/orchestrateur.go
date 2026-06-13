@@ -22,7 +22,6 @@ type Orchestrateur struct {
 	nbSitesInitial int                      // Nombre total de sites initial dans le réseau
 	fileAttente    *distribues.FileRepartie // Gestionnaire de la file d'attente répartie
 	enAttenteSC    bool                     // Indique si une goroutine attend l'autorisation d'entrée en SC
-	ajoutSite      bool                     // Indique si un processus d'ajout est en cours
 	snapshot       *distribues.Snapshot
 	vecteur        *distribues.HorlogeVectorielle
 	sitesExistants map[int]bool // Suivi des sites connus (pour gestion dynamique)
@@ -257,7 +256,6 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 
 	// Traitement des messages concernant ajout d'un joueur
 	case msg == "demandeAjout": // demande préliminaire pour pouvoir avoir le droit d'effectuer un ajout
-		o.ajoutSite = true
 		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
 		o.envoyerReseau("DEMAJOUT")
 
@@ -267,18 +265,12 @@ func (o *Orchestrateur) traiterMessageApp(msg string) {
 
 	// Traitement des messages concernant suppression d'un joueur
 	case msg == "demandeSuppression": // demande préliminaire pour pouvoir avoir le droit d'effectuer un ajout
-		o.ajoutSite = true
 		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
 		o.envoyerReseau("DEMSUPPR")
 
 	case msg == "Suppression": // après l'action précédente, cette demande-ci demande à ajouter effectivement
 		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
 		o.envoyerReseau("SUPPR")
-
-	// Traitement des messages concernant l'abandon d'un joueur
-	case msg == "Partir": // après l'action précédente, cette demande-ci demande à ajouter effectivement
-		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v au réseau", msg))
-		o.envoyerReseau("PARTIR")
 	default:
 		//affichage.AffichageI("app→ctrl", fmt.Sprintf("Filtre message vers controleur: %s", msg))
 	}
@@ -366,11 +358,6 @@ func (o *Orchestrateur) attendreAutorisationSC() {
 // surFinSC traite la fin de section critique de l'application.
 // Enregistre la libération localement et diffuse un message au réseau.
 func (o *Orchestrateur) surFinSC() {
-	if o.ajoutSite {
-		affichage.AffichageI("ctrl", "fin du processus d'ajout de site")
-		o.ajoutSite = false // réinitialiser le flag pour le prochain ajout
-	}
-
 	affichage.AffichageI("ctrl", "réception [finSC] de l'app")
 
 	estampille := o.fileAttente.LibererSC(o.siteID)
@@ -777,13 +764,9 @@ func (o *Orchestrateur) verifierFinSnapshot() {
 	affichage.AffichageS("ctrl", fmt.Sprintf("snapshot global terminé: %s", nomFichier))
 
 	o.snapshot = distribues.NewSnapshot()
-
-	// Pour l'ajout d'un nouveau site
-	if o.ajoutSite {
-		snapshotJSON, _ := json.Marshal(fmt.Sprintf("snapshot_%d_site_%d.json", o.snapshot.ID, o.siteID))
-		affichage.AffichageI("ctrl", "envoi 'CTL:SNAPSHOTDONE' au réseau avec données Snapshot")
-		o.envoyerReseau("CTL:SNAPSHOTDONE" + string(snapshotJSON))
-	}
+	snapshotJSON, _ := json.Marshal(fmt.Sprintf("snapshot_%d_site_%d.json", o.snapshot.ID, o.siteID))
+	affichage.AffichageI("ctrl", "envoi 'CTL:SNAPSHOTDONE' au réseau avec données Snapshot")
+	o.envoyerReseau("SNAPSHOTDONE" + string(snapshotJSON))
 }
 
 // surUPDATE traite la réception d'une mise à jour de l'état répliqué.

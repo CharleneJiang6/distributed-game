@@ -170,13 +170,9 @@ func main() {
 					fmt.Fprintf(appVersShell, "SUPPRIMER %s %s\n", idStr, idStr)
 				}
 
-			case strings.HasPrefix(msg, "CTL:PARTIR"):
-				suppr = true
-				fmt.Fprintf(appVersShell, "SUPPRIMER %s %s\n", idStr, idStr)
-
 			case strings.HasPrefix(msg, "CTL:SNAPSHOTDONE"):
 				if ajout {
-					fmt.Fprintf(appVersShell, "AJOUT %s %s\n", idStr, idStr)
+					fmt.Fprintf(appVersShell, "AJOUT %s %s %v\n", idStr, idStr, msg[len("CTL:SNAPSHOTDONE"):])
 				}
 
 			default:
@@ -193,6 +189,7 @@ func main() {
 				newID := strings.TrimSuffix(trimmed, "_OK")
 				fmt.Fprintf(os.Stdout, "NET:AJOUT_%s_%s\n", newID, idStr)
 				fmt.Fprintf(os.Stdout, "AJOUT_%s\n", newID)
+				fmt.Fprintf(appVersShell, "finSC\n")
 				ajout = false
 
 			case strings.HasPrefix(msg, "SHELL:SUPPRIMER_") && strings.HasSuffix(msg, "_OK"):
@@ -200,11 +197,11 @@ func main() {
 				delID := strings.TrimSuffix(trimmed, "_OK")
 				fmt.Fprintf(os.Stdout, "NET:SUPPRIMER_%s_%s\n", delID, idStr)
 				fmt.Fprintf(os.Stdout, "SUPPRIMER_%s\n", delID)
+				fmt.Fprintf(appVersShell, "finSC\n")
 				suppr = false
 
 			case strings.HasSuffix(msg, "_ERROR"):
 				if ajout || suppr {
-					fmt.Fprintln(os.Stdout, "NET:finSC")
 					fmt.Fprintln(os.Stdout, "finSC")
 					ajout = false
 					suppr = false

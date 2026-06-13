@@ -169,9 +169,14 @@ func (s *Server) handleClientAction(msg map[string]interface{}) {
 		req = types.ActionRequest{
 			Type: "Snapshot",
 		}
-	case "Partir":
+	case "SUPPRIMER":
 		req = types.ActionRequest{
-			Type: "Partir",
+			Type: "demandeSuppression",
+			J_id: s.joueurID,
+		}
+	case "AJOUTER":
+		req = types.ActionRequest{
+			Type: "demandeAjout",
 			J_id: s.joueurID,
 		}
 	case "LoadSnapshot":
