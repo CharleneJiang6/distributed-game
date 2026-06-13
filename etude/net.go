@@ -67,6 +67,7 @@ func main() {
 			}
 		}()
 	*/
+	demajout := false
 	ajout := false
 	suppr := false
 
@@ -97,7 +98,7 @@ func main() {
 						}
 						if min == idStr {
 							etatElection = Elu
-							if ajout {
+							if demajout {
 								fmt.Fprintln(os.Stdout, "NET_DEMAJOUTOK")
 							} else if suppr {
 								fmt.Fprintln(os.Stdout, "NET_DEMSUPPROK")
@@ -106,7 +107,7 @@ func main() {
 							}
 						} else {
 							etatElection = Perdu
-							ajout = false
+							demajout = false
 							suppr = false
 							// faire une notif au ctl si possible
 						}
@@ -122,6 +123,7 @@ func main() {
 
 			case strings.HasPrefix(msg, "NET:AJOUT_"):
 				if !strings.HasSuffix(msg, idStr) {
+					msg = msg[:strings.LastIndex(msg, "_")]
 					fmt.Fprintln(os.Stdout, msg)
 					fmt.Fprintln(os.Stdout, msg[4:])
 				}
@@ -130,6 +132,7 @@ func main() {
 
 			case strings.HasPrefix(msg, "NET:SUPPRIMER_"):
 				if !strings.HasSuffix(msg, idStr) {
+					msg = msg[:strings.LastIndex(msg, "_")]
 					fmt.Fprintln(os.Stdout, msg)
 					fmt.Fprintln(os.Stdout, msg[4:])
 				}
@@ -146,7 +149,7 @@ func main() {
 		if strings.HasPrefix(msg, "CTL:") {
 			switch {
 			case msg == "CTL:DEMAJOUT":
-				ajout = true
+				demajout = true
 
 				// On se déclare candidat et on lance l'élection
 				etatElection = Candidat
