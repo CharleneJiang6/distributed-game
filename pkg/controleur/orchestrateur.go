@@ -139,9 +139,8 @@ func (o *Orchestrateur) traiterMessageNet(msg string) {
 			affichage.AffichageE("ctrl", fmt.Sprintf("NET_AJOUT invalide: %s", msg))
 			return
 		}
-		o.surAjoutSiteNet(id) // mettre à jour la file et le vecteur
-		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v à l'APP", msg))
-		o.envoyerApp(msg) // pour que l'APP mette à jour l'état de son réplicat de la ressource commune
+		o.surAjoutSiteNet(id - 1)                   // mettre à jour la file et le vecteur
+		o.envoyerApp("AJOUT_" + strconv.Itoa(id-1)) // pour que l'APP mette à jour l'état de son réplicat de la ressource commune
 		return
 	}
 
@@ -153,6 +152,7 @@ func (o *Orchestrateur) traiterMessageNet(msg string) {
 	}
 
 	if strings.HasPrefix(msg, "SUPPRIMER_") {
+		affichage.AffichageI("ctrl", fmt.Sprintf("site %d a recu: %s", o.siteID, msg))
 		// Exemple: "SUPPRIMER_3"
 		idStr := strings.TrimPrefix(msg, "SUPPRIMER_")
 		id, err := strconv.Atoi(idStr)
@@ -160,9 +160,9 @@ func (o *Orchestrateur) traiterMessageNet(msg string) {
 			affichage.AffichageE("ctrl", fmt.Sprintf("NET_SUPPRIMER invalide: %s", msg))
 			return
 		}
-		o.surSuppressionSiteNet(id)
-		affichage.AffichageI("ctrl", fmt.Sprintf("envoi %v à l'APP", msg))
-		o.envoyerApp(msg) // pour que l'APP mette à jour l'état de son réplicat de la ressource commune
+		o.surSuppressionSiteNet(id - 1)
+		affichage.AffichageI("ctrl", fmt.Sprintf("envoi SUPPRIMER_%v à l'APP", id-1))
+		o.envoyerApp("SUPPRIMER_" + strconv.Itoa(id-1)) // pour que l'APP mette à jour l'état de son réplicat de la ressource commune
 		return
 	}
 

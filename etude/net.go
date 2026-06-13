@@ -125,7 +125,7 @@ func main() {
 				if !strings.HasSuffix(msg, idStr) {
 					msg = msg[:strings.LastIndex(msg, "_")]
 					fmt.Fprintln(os.Stdout, msg)
-					fmt.Fprintln(os.Stdout, msg[4:])
+					fmt.Fprintln(os.Stdout, "NET_"+msg[4:])
 				}
 				etatElection = NonDefini
 				listeCandidats = []string{}
@@ -134,7 +134,7 @@ func main() {
 				if !strings.HasSuffix(msg, idStr) {
 					msg = msg[:strings.LastIndex(msg, "_")]
 					fmt.Fprintln(os.Stdout, msg)
-					fmt.Fprintln(os.Stdout, msg[4:])
+					fmt.Fprintln(os.Stdout, "NET_"+msg[4:])
 				}
 				etatElection = NonDefini
 				listeCandidats = []string{}
@@ -191,7 +191,7 @@ func main() {
 				newID := strings.TrimSuffix(trimmed, "_OK")
 				fmt.Fprintf(os.Stdout, "NET:AJOUT_%s_%s\n", newID, idStr)
 				fmt.Fprintf(os.Stdout, "NET_AJOUT_%s\n", newID)
-				fmt.Fprintf(appVersShell, "finSC\n")
+				fmt.Fprintf(os.Stdout, "finSC\n")
 				ajout = false
 
 			case strings.HasPrefix(msg, "SHELL:SUPPRIMER_") && strings.HasSuffix(msg, "_OK"):
@@ -199,7 +199,7 @@ func main() {
 				delID := strings.TrimSuffix(trimmed, "_OK")
 				fmt.Fprintf(os.Stdout, "NET:SUPPRIMER_%s_%s\n", delID, idStr)
 				fmt.Fprintf(os.Stdout, "NET_SUPPRIMER_%s\n", delID)
-				fmt.Fprintf(appVersShell, "finSC\n")
+				fmt.Fprintf(os.Stdout, "finSC\n")
 				suppr = false
 
 			case strings.HasSuffix(msg, "_ERROR"):
