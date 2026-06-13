@@ -123,8 +123,8 @@ func main() {
 
 			case strings.HasPrefix(msg, "NET:AJOUT_"):
 				if !strings.HasSuffix(msg, idStr) {
-					msg = msg[:strings.LastIndex(msg, "_")]
 					fmt.Fprintln(os.Stdout, msg)
+					msg = msg[:strings.LastIndex(msg, "_")]
 					fmt.Fprintln(os.Stdout, "NET_"+msg[4:])
 				}
 				etatElection = NonDefini
@@ -132,8 +132,8 @@ func main() {
 
 			case strings.HasPrefix(msg, "NET:SUPPRIMER_"):
 				if !strings.HasSuffix(msg, idStr) {
-					msg = msg[:strings.LastIndex(msg, "_")]
 					fmt.Fprintln(os.Stdout, msg)
+					msg = msg[:strings.LastIndex(msg, "_")]
 					fmt.Fprintln(os.Stdout, "NET_"+msg[4:])
 				}
 				etatElection = NonDefini
