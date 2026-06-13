@@ -94,7 +94,7 @@ ws
             cat /tmp/out_C$nouveau_numero | tee /tmp/in_A$nouveau_numero > /tmp/entree_net_$nouveau_numero  &
             eval "PID_LOCAL${nouveau_numero}=$!"
             #envoi de la source au nouveau site
-            cat /tmp/sortie_net_$source | tee /tmp/entree_net_$nouveau_numero & > /tmp/in_C$source &
+            cat /tmp/sortie_net_$source | tee /tmp/entree_net_$nouveau_numero > /tmp/in_C$source &
             eval "PID${source}=$!"
             echo "Connexion du fils de $source au nouveau site "
             cat /tmp/sortie_net_$nouveau_numero | tee /tmp/entree_net_$numero_ancien_fils > /tmp/in_C$nouveau_numero &
