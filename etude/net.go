@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"time"
 )
 
 func main() {
@@ -17,6 +16,18 @@ func main() {
 	}
 	idStr := strconv.Itoa(id)
 
+	// État élection
+	type EtatElection int
+	const (
+		NonDefini EtatElection = iota
+		Candidat
+		Elu
+		Perdu
+	)
+
+	etatElection := NonDefini
+	listeCandidats := []string{}
+
 	// Canal APP → SHELL : /tmp/pipe_controle_reseau  (écriture)
 	appVersShell, err := os.OpenFile("/tmp/pipe_controle_reseau", os.O_WRONLY, 0)
 	if err != nil {
@@ -24,14 +35,6 @@ func main() {
 		os.Exit(1)
 	}
 	defer appVersShell.Close()
-
-	// Canal SHELL → APP : /tmp/pipe_controle_shell  (lecture)
-	shellVersApp, err := os.OpenFile("/tmp/pipe_controle_shell", os.O_RDWR, 0)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "[%s] Impossible d'ouvrir pipe_controle_shell: %v\n", idStr, err)
-		os.Exit(1)
-	}
-	defer shellVersApp.Close()
 
 	in := make(chan string, 32)
 
@@ -49,74 +52,169 @@ func main() {
 		}
 	}()
 
-	// Goroutine 2 : lecture shell → app
-	go func() {
-		r := bufio.NewReader(shellVersApp)
-		for {
-			s, err := r.ReadString('\n')
-			if t := strings.TrimSpace(s); t != "" {
-				parts := strings.SplitN(t, ":", 2)
-				if len(parts) == 2 && (parts[0] == idStr || parts[0] == "*") {
-					in <- "SHELL:" + parts[1]
-				}
-			}
-			if err != nil {
-				return
-			}
-		}
-	}()
-
 	// Détection de panne du voisin
 	var missedChecks int64
 	const timeout = 3
-
-	go func() {
-		for {
-			time.Sleep(1 * time.Second)
-			fmt.Fprintln(os.Stdout, "NET:CHECK")
-			if atomic.AddInt64(&missedChecks, 1) >= timeout {
-				fmt.Fprintf(appVersShell, "SUPPRIMER %s -1 \n", idStr)
-				atomic.StoreInt64(&missedChecks, 0)
+	/*
+		go func() {
+			for {
+				time.Sleep(1 * time.Second)
+				fmt.Fprintln(os.Stdout, "NET:CHECK")
+				if atomic.AddInt64(&missedChecks, 1) >= timeout {
+					fmt.Fprintf(appVersShell, "SUPPRIMER %s -1 \n", idStr)
+					atomic.StoreInt64(&missedChecks, 0)
+				}
 			}
-		}
-	}()
+		}()
+	*/
+	ajout := false
+	suppr := false
 
 	// Boucle principale
 	for msg := range in {
-
-		// Check absence de panne du voisin
-		if msg == "NET:CHECK" {
-			atomic.StoreInt64(&missedChecks, 0)
-			continue
-		}
-
-		// Message applicatif réseau →  à CTL
+		// Messages venant du RÉSEAU (préfixe NET:)
 		if strings.HasPrefix(msg, "NET:") {
-			fmt.Fprintln(os.Stdout, msg[4:])
+			switch {
+			case msg == "NET:CHECK":
+				atomic.StoreInt64(&missedChecks, 0)
+
+			case strings.HasPrefix(msg, "NET:DEMCHANGE_"):
+				candidatID := msg[len("NET:DEMCHANGE_"):]
+				switch etatElection {
+				case NonDefini:
+					// On devient candidat et on ajoute ce candidat à notre liste
+					etatElection = Perdu
+					listeCandidats = []string{}
+					fmt.Fprintf(os.Stdout, "NET:DEMCHANGE_%s\n", candidatID)
+
+				case Candidat:
+					if candidatID == idStr {
+						// Notre message a fait le tour : liste complète
+						min := idStr
+						for _, c := range listeCandidats {
+							if c < min {
+								min = c
+							}
+						}
+						if min == idStr {
+							etatElection = Elu
+							if ajout {
+								fmt.Fprintln(os.Stdout, "DEMAJOUTOK")
+							} else if suppr {
+								fmt.Fprintln(os.Stdout, "DEMSUPPROK")
+							} else {
+								fmt.Fprintln(os.Stderr, "DEMCHANGE but not in add/remove process")
+							}
+						} else {
+							etatElection = Perdu
+							ajout = false
+							suppr = false
+							// faire une notif au ctl
+						}
+					} else {
+						// Nouveau candidat
+						listeCandidats = append(listeCandidats, candidatID)
+						fmt.Fprintf(os.Stdout, "NET:DEMCHANGE_%s\n", candidatID)
+					}
+				case Perdu, Elu:
+					// Laisser passer
+					fmt.Fprintf(os.Stdout, "NET:DEMCHANGE_%s\n", candidatID)
+				}
+
+			case strings.HasPrefix(msg, "NET:AJOUT_"):
+				if !strings.HasSuffix(msg, idStr) {
+					fmt.Fprintln(os.Stdout, msg)
+					fmt.Fprintln(os.Stdout, msg[4:])
+				}
+				etatElection = NonDefini
+				listeCandidats = []string{}
+
+			case strings.HasPrefix(msg, "NET:SUPPRIMER_"):
+				if !strings.HasSuffix(msg, idStr) {
+					fmt.Fprintln(os.Stdout, msg)
+					fmt.Fprintln(os.Stdout, msg[4:])
+				}
+				etatElection = NonDefini
+				listeCandidats = []string{}
+
+			default:
+				fmt.Fprintln(os.Stdout, msg[4:])
+			}
 			continue
 		}
 
-		// Venant de CTL vers SHELL : PARTIR
-		if strings.HasPrefix(msg, "CTL:PARTIR") {
-			fmt.Fprintf(appVersShell, "SUPPRIMER %s %s \n", idStr, idStr)
-			continue
-		}
-
-		// Venant de CTL vers SHELL : AJOUT
-		if strings.HasPrefix(msg, "CTL:AJOUT") {
-			fmt.Fprintf(appVersShell, "AJOUT %s %s \n", idStr, idStr)
-			continue
-		}
-
-		// Venant du shell -> envoyer à CTL
-		if strings.HasPrefix(msg, "SHELL:") {
-			fmt.Fprintln(os.Stdout, msg[6:])
-			continue
-		}
-
-		// Tout autre message CTL vers réseau
+		// Messages venant du CTL (préfixe CTL:)
 		if strings.HasPrefix(msg, "CTL:") {
-			fmt.Fprintln(os.Stdout, "NET:"+msg[4:])
+			switch {
+			case msg == "CTL:DEMAJOUT":
+				ajout = true
+
+				// On se déclare candidat et on lance l'élection
+				etatElection = Candidat
+				listeCandidats = []string{idStr}
+				fmt.Fprintf(os.Stdout, "NET:DEMCHANGE_%s\n", idStr)
+
+			case strings.HasPrefix(msg, "CTL:AJOUT"):
+				ajout = true
+
+			case msg == "CTL:DEMSUPPR":
+				suppr = true
+
+				// On se déclare candidat et on lance l'élection
+				etatElection = Candidat
+				listeCandidats = []string{idStr}
+				fmt.Fprintf(os.Stdout, "NET:DEMCHANGE_%s\n", idStr)
+
+			case strings.HasPrefix(msg, "CTL:SUPPR"):
+				if suppr {
+					fmt.Fprintf(appVersShell, "SUPPRIMER %s %s\n", idStr, idStr)
+				}
+
+			case strings.HasPrefix(msg, "CTL:PARTIR"):
+				suppr = true
+				fmt.Fprintf(appVersShell, "SUPPRIMER %s %s\n", idStr, idStr)
+
+			case strings.HasPrefix(msg, "CTL:SNAPSHOTDONE"):
+				if ajout {
+					fmt.Fprintf(appVersShell, "AJOUT %s %s\n", idStr, idStr)
+				}
+
+			default:
+				fmt.Fprintln(os.Stdout, "NET:"+msg[4:])
+			}
+			continue
+		}
+
+		// Messages venant du SHELL (préfixe SHELL:)
+		if strings.HasPrefix(msg, "SHELL:") {
+			switch {
+			case strings.HasPrefix(msg, "SHELL:AJOUT_") && strings.HasSuffix(msg, "_OK"):
+				trimmed := strings.TrimPrefix(msg, "SHELL:AJOUT_")
+				newID := strings.TrimSuffix(trimmed, "_OK")
+				fmt.Fprintf(os.Stdout, "NET:AJOUT_%s_%s\n", newID, idStr)
+				fmt.Fprintf(os.Stdout, "AJOUT_%s\n", newID)
+				ajout = false
+
+			case strings.HasPrefix(msg, "SHELL:SUPPRIMER_") && strings.HasSuffix(msg, "_OK"):
+				trimmed := strings.TrimPrefix(msg, "SHELL:SUPPRIMER_")
+				delID := strings.TrimSuffix(trimmed, "_OK")
+				fmt.Fprintf(os.Stdout, "NET:SUPPRIMER_%s_%s\n", delID, idStr)
+				fmt.Fprintf(os.Stdout, "SUPPRIMER_%s\n", delID)
+				suppr = false
+
+			case strings.HasSuffix(msg, "_ERROR"):
+				if ajout || suppr {
+					fmt.Fprintln(os.Stdout, "NET:finSC")
+					fmt.Fprintln(os.Stdout, "finSC")
+					ajout = false
+					suppr = false
+				}
+				fmt.Fprintln(os.Stderr, msg[6:])
+
+			default:
+				fmt.Fprintln(os.Stderr, msg[6:])
+			}
+			continue
 		}
 	}
 }
