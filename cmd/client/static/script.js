@@ -220,6 +220,20 @@ function surSnapshot() {
   journal('Demande de snapshot envoyée', 'ok');
 }
 
+// Demande au joueur de quitter la partie
+function surQuitterPartie() {
+  if (!socketWeb || socketWeb.readyState !== WebSocket.OPEN) {
+    journal('Impossible de quitter: WebSocket fermée', 'err');
+    return;
+  }
+
+  if (!confirm('Voulez-vous vraiment quitter la partie ?')) {
+    return;
+  }
+
+  socketWeb.send(JSON.stringify({ type: 'Partir' }));
+  journal('Demande de départ envoyée', 'ok');
+}
 
 // Gère le clic sur un camp pour la sélection source/destination
 function surClicCamp(idCamp) {
@@ -424,6 +438,12 @@ async function initialiser() {
     const snapshotBtn = document.getElementById('snapshot-btn');
     if (snapshotBtn) {
       snapshotBtn.addEventListener('click', surSnapshot);
+    }
+
+    // Ajoute l'écouteur sur le bouton pour quitter la partie
+    const quitterBtn = document.getElementById('leave-game-btn');
+    if (quitterBtn) {
+      quitterBtn.addEventListener('click', surQuitterPartie);
     }
 
     // Initialise l'état local avec les données du serveur

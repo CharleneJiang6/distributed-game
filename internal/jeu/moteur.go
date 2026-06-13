@@ -91,6 +91,12 @@ func (m *MoteurJeu) traiterActions() {
 	for req := range m.actionChan {
 		affichage.AffichageI("moteur", fmt.Sprintf("Action reçue du client: %s", req.Type))
 
+		if req.Type == "Partir" {
+			m.ecrireControleur("Partir")
+			affichage.AffichageI("moteur", "demande de départ envoyée au contrôleur")
+			continue
+		}
+
 		// Demander la section critique
 		m.ecrireControleur(controleur.DemandeSC)
 		affichage.AffichageI("moteur", "Attente debutSC...")

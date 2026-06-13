@@ -169,6 +169,11 @@ func (s *Server) handleClientAction(msg map[string]interface{}) {
 		req = types.ActionRequest{
 			Type: "Snapshot",
 		}
+	case "Partir":
+		req = types.ActionRequest{
+			Type: "Partir",
+			J_id: s.joueurID,
+		}
 	case "LoadSnapshot":
 		snapshotBrut, ok := msg["snapshot"]
 		if !ok {
