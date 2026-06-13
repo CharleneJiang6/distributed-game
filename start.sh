@@ -67,6 +67,8 @@ while read -r commande source destinataire; do
                 echo "Numéro du fils de $source: $numero_ancien_fils"
                 #terminer le processus de routage actuel pour le fils
                 kill -HUP $pid_routage
+                #on tue le processus orphelin du fils
+                pkill -f "cat /tmp/sortie_net_$source" 2>/dev/null
             else
                 echo "Aucun processus de routage trouvé pour $source ERREUR"
                 #retourner l'erreur à la source
@@ -198,6 +200,10 @@ ws
             kill -HUP $pid_parent 2>/dev/null
             kill -HUP $pid_local 2>/dev/null
             kill -HUP $pid_app_ctr 2>/dev/null
+
+            #on tue les processus orphelins 
+            pkill -f "cat /tmp/sortie_net_$parent" 2>/dev/null
+            pkill -f "cat /tmp/sortie_net_$destinataire" 2>/dev/null
             
 
             #reconnexion du parent au fils de la destination supprimée
