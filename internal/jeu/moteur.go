@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,7 +30,8 @@ type MoteurJeu struct {
 	// État du jeu
 	etat interface{} // plus générique que *etat.EtatJeu
 
-	debutSCChan chan struct{}
+	debutSCChan  chan struct{}
+	attenteAjout bool // indique si le joueur local est en attente d'ajout
 }
 
 func NewMoteurJeu(joueurID, siteID int, actionChan chan types.ActionRequest, updateChan chan types.StateUpdate, configReqChan chan types.ConfigRequest) *MoteurJeu {
@@ -343,8 +345,14 @@ func (m *MoteurJeu) traiterSortieController() {
 			}
 		case strings.HasPrefix(line, "AJOUT_"):
 			etatJeu := m.etat.(*etat.EtatJeu)
-			etatJeu.NouveauJoueur(line[6:])
-			m.pousserEtat()
+			if line[6:] == strconv.Itoa(m.joueurID-1) {
+				affichage.AffichageI("moteur", fmt.Sprintf("Le joueur local est en attente d'ajout (ID: %d) pour le site %v", m.joueurID, m.siteID))
+				m.attenteAjout = true
+			} else {
+				etatJeu.NouveauJoueur(line[6:])
+				affichage.AffichageI("moteur", fmt.Sprintf("Nouveau joueur ajouté pour le site %v", m.siteID))
+				m.pousserEtat()
+			}
 
 		case strings.HasPrefix(line, "SUPPR_"):
 			etatJeu := m.etat.(*etat.EtatJeu)
@@ -414,9 +422,16 @@ func (m *MoteurJeu) appliquerSnapshotJSON(donnees []byte) {
 
 		joueurs[id] = joueur
 	}
-
 	m.etat = etat.NewEtatJeu(camps, joueurs)
 	m.pousserEtat()
+
+	if m.attenteAjout {
+		etatJeu := m.etat.(*etat.EtatJeu)
+		etatJeu.NouveauJoueur(strconv.Itoa(m.joueurID - 1))
+		affichage.AffichageI("moteur", fmt.Sprintf("Le joueur local est ajouté après le snapshot (ID: %d) pour le site %v", m.joueurID, m.siteID))
+		m.attenteAjout = false
+		m.pousserEtat()
+	}
 
 	affichage.AffichageS("moteur", "snapshot chargé et état local remplacé")
 }
