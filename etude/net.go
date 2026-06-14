@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 )
 
 func main() {
@@ -55,18 +56,18 @@ func main() {
 	// Détection de panne du voisin
 	var missedChecks int64
 	const timeout = 3
-	/*
-		go func() {
-			for {
-				time.Sleep(1 * time.Second)
-				fmt.Fprintln(os.Stdout, "NET:CHECK")
-				if atomic.AddInt64(&missedChecks, 1) >= timeout {
-					fmt.Fprintf(appVersShell, "SUPPRIMER %s -1 \n", idStr)
-					atomic.StoreInt64(&missedChecks, 0)
-				}
+
+	go func() {
+		for {
+			time.Sleep(1 * time.Second)
+			fmt.Fprintln(os.Stdout, "NET:CHECK")
+			if atomic.AddInt64(&missedChecks, 1) >= timeout {
+				fmt.Fprintf(appVersShell, "SUPPRIMER %s -1 \n", idStr)
+				atomic.StoreInt64(&missedChecks, 0)
 			}
-		}()
-	*/
+		}
+	}()
+
 	demajout := false
 	ajout := false
 	suppr := false
