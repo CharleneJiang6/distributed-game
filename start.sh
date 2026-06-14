@@ -111,8 +111,10 @@ while read -r commande source destinataire; do
                 echo "SHELL:SUPPRIMER_ERREUR" > /tmp/entree_net_$source
                 continue
             fi
+            cible=$destinataire
             #si le destinataire est -1, cela signifie que nous devons supprimer le site parent de la source (panne)
             if [ "$destinataire" -eq -1 ]; then
+
                 max_noeuds=$(ls /tmp/entree_net_* 2>/dev/null | grep -o '[0-9]\+' | sort -n | tail -n 1)
                 parent_trouve=""
                 for ((i=1; i<=max_noeuds; i++)); do
@@ -131,7 +133,7 @@ while read -r commande source destinataire; do
                 #changement du destinataire en parent 
                 if [ -n "$parent_trouve" ]; then
                     echo "Le parent de $source est le site $parent_trouve. On cible ce site pour la suppression."
-                    destinataire=$parent_trouve
+                    cible=$parent_trouve
                 else
                     echo "ERREUR : Impossible de trouver le parent de $source."
                     echo "SHELL:SUPPRIMER_${destinataire}_ERREUR" > /tmp/entree_net_$source
@@ -139,61 +141,61 @@ while read -r commande source destinataire; do
                 fi
             fi
             #identification du fils
-            nom_var_route_out="PID$destinataire"
+            nom_var_route_out="PID$cible"
             pid_fils=${!nom_var_route_out}
             #verification de l'existence du processus de routage pour le destinataire et de son activité
             if [ -n "$pid_fils" ] && ps -p "$pid_fils" > /dev/null; then
-                echo "Processus de routage trouvé pour $destinataire (PID: $pid_fils)"
+                echo "Processus de routage trouvé pour $cible (PID: $pid_fils)"
                 cmd_out=$(ps -o cmd= -p $pid_fils)
-                echo "Commande de routage pour $destinataire: $cmd_out"
+                echo "Commande de routage pour $cible: $cmd_out"
                 enfant=$(echo "$cmd_out" | awk -F'_' '{print $NF}')
-                echo "Enfant de $destinataire: $enfant"
+                echo "Enfant de $cible: $enfant"
             else
-                echo "Aucun processus de routage trouvé pour $destinataire ERREUR"
+                echo "Aucun processus de routage trouvé pour $cible ERREUR"
                 echo "SHELL:SUPPRIMER_${destinataire}_ERREUR" > /tmp/entree_net_$source
                 continue
             fi  
 
-            #identification du parent
+            #identification du parent de la cible 
             max_noeuds=$(ls /tmp/entree_net_* 2>/dev/null | grep -o '[0-9]\+' | sort -n | tail -n 1)
             for ((i=1; i<=max_noeuds; i++)); do
                 nom_var_route_in="PID$i"
                 test_pid=${!nom_var_route_in}
                 if [ -n "$test_pid" ] && ps -p "$test_pid" > /dev/null; then
                     cmd_test=$(ps -o cmd= -p $test_pid)
-                    if echo "$cmd_test" | grep -q "entree_net_${destinataire}$"; then
-                        echo "Processus de routage parent trouvé pour $destinataire: PID $test_pid, Commande: $cmd_test"
+                    if echo "$cmd_test" | grep -q "entree_net_${cible}$"; then
+                        echo "Processus de routage parent trouvé pour $cible: PID $test_pid, Commande: $cmd_test"
                         parent=$i
                         pid_parent=$test_pid
-                        echo "Parent de $destinataire: $parent"
+                        echo "Parent de $cible: $parent"
                         break
                     fi
                 fi
             done
 
             #commande pour supprimer un net du réseau
-            nom_var_app="PID_NET$destinataire"
+            nom_var_app="PID_NET$cible"
             pid_net=${!nom_var_app}
 
             #commande pour supprimer un controleur du réseau
-            nom_var_ctr="PID_CTR$destinataire"
+            nom_var_ctr="PID_CTR$cible"
             pid_ctr=${!nom_var_ctr}
 
             #commande pour supprimer une application du réseau
-            nom_var_app="PID_APP$destinataire"
+            nom_var_app="PID_APP$cible"
             pid_app=${!nom_var_app}
 
-            nom_var_local="PID_LOCAL$destinataire"
+            nom_var_local="PID_LOCAL$cible"
             pid_local=${!nom_var_local}
 
-            nom_var_app_ctr="PID_APP_CTR$destinataire"
+            nom_var_app_ctr="PID_APP_CTR$cible"
             pid_app_ctr=${!nom_var_app_ctr}
 
-            echo "fermeture du processus du net pour $destinataire (PID: $pid_net)"
+            echo "fermeture du processus du net pour $cible (PID: $pid_net)"
             kill -HUP $pid_net 2>/dev/null
-            echo "fermeture du processus du controleur pour $destinataire (PID: $pid_ctr)"
+            echo "fermeture du processus du controleur pour $cible (PID: $pid_ctr)"
             kill -HUP $pid_ctr 2>/dev/null
-            echo "fermeture du processus de l'application pour $destinataire (PID: $pid_app)"
+            echo "fermeture du processus de l'application pour $cible (PID: $pid_app)"
             kill -HUP $pid_app 2>/dev/null
             
             echo "coupure des anciens pipes"
@@ -204,7 +206,7 @@ while read -r commande source destinataire; do
 
             #on tue les processus orphelins 
             pkill -f "cat /tmp/sortie_net_$parent" 2>/dev/null
-            pkill -f "cat /tmp/sortie_net_$destinataire" 2>/dev/null
+            pkill -f "cat /tmp/sortie_net_$cible" 2>/dev/null
             
 
             #reconnexion du parent au fils de la destination supprimée
@@ -216,12 +218,12 @@ while read -r commande source destinataire; do
                 echo "Erreur lors de la reconnexion: parent ou enfant non trouvé"
             fi
             #destruction des pipes du site supprimé
-           \rm -f /tmp/entree_net_$destinataire /tmp/sortie_net_$destinataire /tmp/in_A$destinataire /tmp/out_A$destinataire /tmp/in_C$destinataire /tmp/out_C$destinataire
-            if [ "$source" != "$destinataire" ]; then
-                echo "SHELL:SUPPRIMER_${destinataire}_OK" > /tmp/entree_net_$source
+           \rm -f /tmp/entree_net_$cible /tmp/sortie_net_$cible /tmp/in_A$cible /tmp/out_A$cible /tmp/in_C$cible /tmp/out_C$cible
+            if [ "$source" != "$cible" ]; then
+                echo "SHELL:SUPPRIMER_${cible}_OK" > /tmp/entree_net_$source
             fi
-            if [ "$source" == "$destinataire" ]; then
-                echo "SHELL:SUPPRIMER_${destinataire}_OK" > /tmp/entree_net_$enfant
+            if [ "$source" == "$cible" ]; then
+                echo "SHELL:SUPPRIMER_${cible}_OK" > /tmp/entree_net_$enfant
             fi
             ;;
         *)
