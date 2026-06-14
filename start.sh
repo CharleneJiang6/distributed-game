@@ -100,6 +100,7 @@ while read -r commande source destinataire; do
             cat /tmp/sortie_net_$nouveau_numero | tee /tmp/entree_net_$numero_ancien_fils > /tmp/in_C$nouveau_numero &
             eval "PID${nouveau_numero}=$!"
             echo "Site $nouveau_numero ajouté au réseau avec succès, connecté à $source et a pour fils $numero_ancien_fils"
+            sleep 0.1
             #retour de la confirmation à la source
             echo "SHELL:AJOUT_${nouveau_numero}_OK" > /tmp/entree_net_$source
             ;;
