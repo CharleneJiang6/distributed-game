@@ -145,8 +145,18 @@ func (s *Snapshot) PrendreEtatLocal(snapshotID int, etatLocal EtatLocalSnapshot)
 
 // AjouterEtat ajoute un état reçu par l'initiateur.
 func (s *Snapshot) AjouterEtat(etat EtatLocalSnapshot, bilan int) {
+	for _, etatExistant := range s.EtatsRecus {
+		if etatExistant.SiteID == etat.SiteID {
+			return
+		}
+	}
+
 	s.EtatsRecus = append(s.EtatsRecus, etat)
-	s.NbEtatsAttendus--
+
+	if s.NbEtatsAttendus > 0 {
+		s.NbEtatsAttendus--
+	}
+
 	s.NbMsgAttendus += bilan
 }
 

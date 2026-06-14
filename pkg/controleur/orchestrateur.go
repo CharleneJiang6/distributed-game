@@ -266,6 +266,14 @@ func (o *Orchestrateur) surSuppressionSiteNet(siteIDASupprimer int) {
 	o.vecteur.SupprimerSite(siteIDASupprimer)
 	delete(o.sitesExistants, siteIDASupprimer)
 
+	// Après suppression dynamique, on évite de garder un bilan positif
+	// lié à des messages d'un site qui ne participera plus au snapshot.
+	if !o.snapshot.EstRouge() {
+		o.snapshot.Bilan = 0
+		o.snapshot.NbEtatsAttendus = 0
+		o.snapshot.NbMsgAttendus = 0
+	}
+
 	affichage.AffichageS("ctrl",
 		fmt.Sprintf("suppression du site %d, sites actifs=%v, état de la file : %s",
 			siteIDASupprimer,
