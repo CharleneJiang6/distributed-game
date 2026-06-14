@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,7 +30,8 @@ type MoteurJeu struct {
 	// État du jeu
 	etat interface{} // plus générique que *etat.EtatJeu
 
-	debutSCChan chan struct{}
+	debutSCChan  chan struct{}
+	attenteAjout bool // indique si le joueur local est en attente d'ajout
 }
 
 func NewMoteurJeu(joueurID, siteID int, actionChan chan types.ActionRequest, updateChan chan types.StateUpdate, configReqChan chan types.ConfigRequest) *MoteurJeu {
@@ -91,6 +93,18 @@ func (m *MoteurJeu) traiterActions() {
 	for req := range m.actionChan {
 		affichage.AffichageI("moteur", fmt.Sprintf("Action reçue du client: %s", req.Type))
 
+		if req.Type == "demandeSuppression" {
+			m.ecrireControleur("demandeSuppression")
+			affichage.AffichageI("moteur", "demande de départ envoyée au contrôleur")
+			continue
+		}
+
+		if req.Type == "demandeAjout" {
+			m.ecrireControleur("demandeAjout")
+			affichage.AffichageI("moteur", "demande d'ajout envoyée au contrôleur")
+			continue
+		}
+
 		// Demander la section critique
 		m.ecrireControleur(controleur.DemandeSC)
 		affichage.AffichageI("moteur", "Attente debutSC...")
@@ -119,6 +133,17 @@ func (m *MoteurJeu) traiterActions() {
 			m.ecrireControleur(controleur.Snapshot)
 			m.ecrireControleur(controleur.FinSC)
 			affichage.AffichageI("moteur", "finSC envoyé pour snapshot")
+			continue
+		}
+		if req.Type == "Suppression" {
+			m.ecrireControleur(req.Type)
+			affichage.AffichageI("moteur", "demande de suppression envoyée au contrôleur")
+			continue
+		}
+		if req.Type == "Ajout" {
+			m.ecrireControleur(controleur.Snapshot)
+			m.ecrireControleur(req.Type)
+			affichage.AffichageI("moteur", "demande d'ajout envoyée au contrôleur")
 			continue
 		}
 
@@ -194,47 +219,47 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 // Génération automatique
 
 func (m *MoteurJeu) genererSoldatsAuto() {
-	ticker := time.NewTicker(5 * time.Second) //intervalle de génération de soldats
-	defer ticker.Stop()
-
-	for range ticker.C {
-		etatJeu := m.etat.(*etat.EtatJeu)
-
-		joueur := etatJeu.GetJoueurById(m.joueurID)
-		if joueur == nil {
-			continue
-		}
-
-		// Compter les camps possédés par l'équipe
-		equipeID := joueur.GetEquipeId()
-		campsPossedes := 0
-		for _, camp := range etatJeu.GetCamps() {
-			proprioID := camp.GetProprietaireId()
-			if proprioID != -1 {
-				proprio := etatJeu.GetJoueurById(proprioID)
-				if proprio != nil && proprio.GetEquipeId() == equipeID {
-					campsPossedes++
-				}
-			}
-		}
-
-		if campsPossedes > 0 {
-			campApparition := joueur.GetBaseApparitionId()
-			req := types.ActionRequest{
-				Type: "GenererSoldats",
-				J_id: m.joueurID,
-				Camp: campApparition,
-				Qty:  float64(campsPossedes),
-			}
-			// Le send non bloquant évite de ralentir la boucle si le moteur est occupé.
-			select {
-			case m.actionChan <- req:
-				affichage.AffichageI("moteur", fmt.Sprintf("Génération auto: +%d soldats", campsPossedes))
-			default:
-				affichage.AffichageW("moteur", "Canal actionChan plein")
-			}
-		}
-	}
+	//ticker := time.NewTicker(5 * time.Second) //intervalle de génération de soldats
+	//defer ticker.Stop()
+	//
+	//for range ticker.C {
+	//	etatJeu := m.etat.(*etat.EtatJeu)
+	//
+	//	joueur := etatJeu.GetJoueurById(m.joueurID)
+	//	if joueur == nil {
+	//		continue
+	//	}
+	//
+	//	// Compter les camps possédés par l'équipe
+	//	equipeID := joueur.GetEquipeId()
+	//	campsPossedes := 0
+	//	for _, camp := range etatJeu.GetCamps() {
+	//		proprioID := camp.GetProprietaireId()
+	//		if proprioID != -1 {
+	//			proprio := etatJeu.GetJoueurById(proprioID)
+	//			if proprio != nil && proprio.GetEquipeId() == equipeID {
+	//				campsPossedes++
+	//			}
+	//		}
+	//	}
+	//
+	//	if campsPossedes > 0 {
+	//		campApparition := joueur.GetBaseApparitionId()
+	//		req := types.ActionRequest{
+	//			Type: "GenererSoldats",
+	//			J_id: m.joueurID,
+	//			Camp: campApparition,
+	//			Qty:  float64(campsPossedes),
+	//		}
+	//		// Le send non bloquant évite de ralentir la boucle si le moteur est occupé.
+	//		select {
+	//		case m.actionChan <- req:
+	//			affichage.AffichageI("moteur", fmt.Sprintf("Génération auto: +%d soldats", campsPossedes))
+	//		default:
+	//			affichage.AffichageW("moteur", "Canal actionChan plein")
+	//		}
+	//	}
+	//}
 }
 
 // Respawn automatique
@@ -308,6 +333,31 @@ func (m *MoteurJeu) traiterSortieController() {
 			default:
 				affichage.AffichageW("moteur", "debutSC reçu mais personne en attente")
 			}
+		case line == "AccepteSuppression":
+			m.actionChan <- types.ActionRequest{
+				Type: "Suppression",
+				J_id: m.joueurID,
+			}
+		case line == "AccepteAjout":
+			m.actionChan <- types.ActionRequest{
+				Type: "Ajout",
+				J_id: m.joueurID,
+			}
+		case strings.HasPrefix(line, "AJOUT_"):
+			etatJeu := m.etat.(*etat.EtatJeu)
+			if line[6:] == strconv.Itoa(m.joueurID-1) {
+				affichage.AffichageI("moteur", fmt.Sprintf("Le joueur local est en attente d'ajout (ID: %d) pour le site %v", m.joueurID, m.siteID))
+				m.attenteAjout = true
+			} else {
+				etatJeu.NouveauJoueur(line[6:])
+				affichage.AffichageI("moteur", fmt.Sprintf("Nouveau joueur ajouté pour le site %v", m.siteID))
+				m.pousserEtat()
+			}
+
+		case strings.HasPrefix(line, "SUPPR_"):
+			etatJeu := m.etat.(*etat.EtatJeu)
+			etatJeu.SupprimerJoueur(line[6:])
+			m.pousserEtat()
 
 		case line == controleur.SnapshotStateRequest:
 			// Le contrôleur demande l'état courant pour le snapshot local.
@@ -333,6 +383,7 @@ func (m *MoteurJeu) traiterSortieController() {
 }
 
 func (m *MoteurJeu) appliquerSnapshotJSON(donnees []byte) {
+	fmt.Fprintf(os.Stderr, string(donnees))
 	var config types.ConfigResponse
 	if err := json.Unmarshal(donnees, &config); err != nil {
 		affichage.AffichageE("moteur", fmt.Sprintf("snapshot JSON invalide: %v", err))
@@ -371,9 +422,16 @@ func (m *MoteurJeu) appliquerSnapshotJSON(donnees []byte) {
 
 		joueurs[id] = joueur
 	}
-
 	m.etat = etat.NewEtatJeu(camps, joueurs)
 	m.pousserEtat()
+
+	if m.attenteAjout {
+		etatJeu := m.etat.(*etat.EtatJeu)
+		etatJeu.NouveauJoueur(strconv.Itoa(m.joueurID - 1))
+		affichage.AffichageI("moteur", fmt.Sprintf("Le joueur local est ajouté après le snapshot (ID: %d) pour le site %v", m.joueurID, m.siteID))
+		m.attenteAjout = false
+		m.pousserEtat()
+	}
 
 	affichage.AffichageS("moteur", "snapshot chargé et état local remplacé")
 }

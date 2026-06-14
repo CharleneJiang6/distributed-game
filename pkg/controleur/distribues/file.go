@@ -18,18 +18,19 @@ type EntreeFile struct {
 // FileRepartie implémente l'algorithme de file d'attente répartie
 // pour l'exclusion mutuelle dans un système distribué.
 type FileRepartie struct {
-	tab           []EntreeFile // Tableau des entrées (indexé par siteID)
-	horlogeLocale int          // Horloge logique de Lamport
+	tab           map[int]EntreeFile // Entrées indexées par siteID (dynamique)
+	horlogeLocale int                // Horloge logique de Lamport
 }
 
 // NouvelleFileRepartie crée une nouvelle file d'attente répartie.
-// Initialise le tableau avec des entrées de type "REL" à l'estampille 0.
+// Initialise la map avec des entrées de type "REL" à l'estampille 0.
 //
 // Paramètres:
-//   - nbSites: nombre total de sites dans le système
+//   - nbSites: nombre total de sites dans le système (initialement)
 func NouvelleFileRepartie(nbSites int) *FileRepartie {
-	tab := make([]EntreeFile, nbSites)
-	for i := range tab {
+	tab := make(map[int]EntreeFile)
+
+	for i := 0; i < nbSites; i++ {
 		tab[i] = EntreeFile{Type: TypeREL, Date: 0}
 	}
 
@@ -95,7 +96,8 @@ func (f *FileRepartie) RecevoirLiberation(autreHorloge int, autreSite int) {
 func (f *FileRepartie) RecevoirAccuse(autreHorloge int, autreSite int) {
 	f.recaler(autreHorloge)
 
-	if f.tab[autreSite].Type != TypeREQ {
+	entree, ok := f.tab[autreSite]
+	if !ok || entree.Type != TypeREQ {
 		f.tab[autreSite] = EntreeFile{Type: TypeACK, Date: autreHorloge}
 	}
 }
@@ -110,23 +112,24 @@ func (f *FileRepartie) RecevoirAccuse(autreHorloge int, autreSite int) {
 // Paramètres:
 //   - siteID: identifiant du site à vérifier
 func (f *FileRepartie) PeutEntrerSC(siteID int) bool {
-	if f.tab[siteID].Type != TypeREQ {
+	entree, ok := f.tab[siteID]
+	if !ok || entree.Type != TypeREQ {
 		return false
 	}
 
-	maDate := f.tab[siteID].Date
+	maDate := entree.Date
 
-	for k := 0; k < len(f.tab); k++ {
+	for k, e := range f.tab {
 		if k == siteID {
 			continue
 		}
 
 		// Ignorer les ACK et REL
-		if f.tab[k].Type != TypeREQ {
+		if e.Type != TypeREQ {
 			continue
 		}
 
-		autreDate := f.tab[k].Date
+		autreDate := e.Date
 
 		// Ordre lexicographique : (maDate, siteID) < (autreDate, k)
 		if maDate > autreDate {
@@ -166,6 +169,14 @@ func (f *FileRepartie) ObtenirHorloge() int {
 //   - siteID: identifiant du site
 func (f *FileRepartie) ObtenirEstampille(siteID int) (int, int) {
 	return f.horlogeLocale, siteID
+}
+
+func (f *FileRepartie) AjouterSite(id int) {
+	f.tab[id] = EntreeFile{Type: TypeREL, Date: 0}
+}
+
+func (f *FileRepartie) SupprimerSite(id int) {
+	delete(f.tab, id)
 }
 
 // CopierEtat retourne une copie de l'état interne de la file répartie.

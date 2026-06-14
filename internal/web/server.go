@@ -113,6 +113,17 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	s.wsRegister(conn)
 	defer s.wsUnregister(conn)
 
+	fullState, err := s.getFullState()
+	if err != nil {
+		affichage.AffichageW("web", fmt.Sprintf("Impossible d'obtenir l'état initial: %v", err))
+	} else {
+		if err := conn.WriteJSON(fullState); err != nil {
+			affichage.AffichageW("web", fmt.Sprintf("Erreur envoi état initial: %v", err))
+		} else {
+			affichage.AffichageI("web", "État initial envoyé au nouveau client")
+		}
+	}
+
 	affichage.AffichageI("web", "Client WS connecté, en attente de messages...")
 
 	// Boucle de lecture des messages du client
@@ -169,6 +180,16 @@ func (s *Server) handleClientAction(msg map[string]interface{}) {
 		req = types.ActionRequest{
 			Type: "Snapshot",
 		}
+	case "SUPPRIMER":
+		req = types.ActionRequest{
+			Type: "demandeSuppression",
+			J_id: s.joueurID,
+		}
+	case "AJOUTER":
+		req = types.ActionRequest{
+			Type: "demandeAjout",
+			J_id: s.joueurID,
+		}
 	case "LoadSnapshot":
 		snapshotBrut, ok := msg["snapshot"]
 		if !ok {
@@ -217,5 +238,27 @@ func (s *Server) broadcastUpdates() {
 				s.wsUnregister(conn)
 			}
 		}
+	}
+}
+
+// getFullState interroge le moteur pour obtenir l'état complet du jeu.
+func (s *Server) getFullState() (types.StateUpdate, error) {
+	respChan := make(chan types.ConfigResponse, 1)
+	select {
+	case s.configReqChan <- types.ConfigRequest{ResponseChan: respChan}:
+	case <-time.After(5 * time.Second):
+		return types.StateUpdate{}, fmt.Errorf("timeout requesting config from engine")
+	}
+
+	select {
+	case config := <-respChan:
+		update := types.StateUpdate{
+			Camps:     config.Camps,
+			Joueurs:   config.Joueurs,
+			Timestamp: config.Timestamp,
+		}
+		return update, nil
+	case <-time.After(5 * time.Second):
+		return types.StateUpdate{}, fmt.Errorf("timeout waiting for config response")
 	}
 }

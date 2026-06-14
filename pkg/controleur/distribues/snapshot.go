@@ -37,6 +37,7 @@ type SnapshotGlobal struct {
 	ID                    int                         `json:"id"`
 	DateCreation          time.Time                   `json:"date_creation"`
 	SiteInitiateur        int                         `json:"site_initiateur"`
+	SitesActifs           []int                       `json:"sites_actifs"`
 	EtatsLocaux           []EtatLocalSnapshot         `json:"etats_locaux"`
 	MessagesPrepost       []MessagePrepostSnapshot    `json:"messages_prepost"`
 	CoherentVectoriel     bool                        `json:"coherent_vectoriel"`
@@ -112,6 +113,17 @@ func (s *Snapshot) EstRouge() bool {
 	return s.Couleur == CouleurRouge
 }
 
+// ResetApresTerminaison remet le snapshot en état inactif,
+// tout en conservant le dernier ID utilisé.
+func (s *Snapshot) ResetApresTerminaison() {
+	dernierID := s.ID
+
+	*s = Snapshot{
+		ID:      dernierID,
+		Couleur: CouleurBlanc,
+	}
+}
+
 // DemarrerInitiateur démarre un snapshot sur le site initiateur.
 func (s *Snapshot) DemarrerInitiateur(snapshotID int, siteID int, nbSites int, etatLocal EtatLocalSnapshot) {
 	s.ID = snapshotID
@@ -133,8 +145,18 @@ func (s *Snapshot) PrendreEtatLocal(snapshotID int, etatLocal EtatLocalSnapshot)
 
 // AjouterEtat ajoute un état reçu par l'initiateur.
 func (s *Snapshot) AjouterEtat(etat EtatLocalSnapshot, bilan int) {
+	for _, etatExistant := range s.EtatsRecus {
+		if etatExistant.SiteID == etat.SiteID {
+			return
+		}
+	}
+
 	s.EtatsRecus = append(s.EtatsRecus, etat)
-	s.NbEtatsAttendus--
+
+	if s.NbEtatsAttendus > 0 {
+		s.NbEtatsAttendus--
+	}
+
 	s.NbMsgAttendus += bilan
 }
 
@@ -146,17 +168,18 @@ func (s *Snapshot) AjouterPrepost(prepost MessagePrepostSnapshot) {
 
 // Termine indique si le snapshot global est complet.
 func (s *Snapshot) Termine() bool {
-	return s.Initiateur && s.NbEtatsAttendus == 0 && s.NbMsgAttendus <= 0 // y a un bug ou ca devient negatif
+	return s.Initiateur && s.NbEtatsAttendus == 0 && s.NbMsgAttendus <= 0
 }
 
 // ConstruireGlobal construit le résultat JSON final.
-func (s *Snapshot) ConstruireGlobal(siteInitiateur int) SnapshotGlobal {
+func (s *Snapshot) ConstruireGlobal(siteInitiateur int, sitesActifs []int) SnapshotGlobal {
 	anomalies := VerifierCoherenceVectorielle(s.EtatsRecus)
 
 	return SnapshotGlobal{
 		ID:                    s.ID,
 		DateCreation:          time.Now(),
 		SiteInitiateur:        siteInitiateur,
+		SitesActifs:           sitesActifs,
 		EtatsLocaux:           s.EtatsRecus,
 		MessagesPrepost:       s.MessagesPrepost,
 		CoherentVectoriel:     len(anomalies) == 0,
