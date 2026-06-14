@@ -651,9 +651,33 @@ func (o *Orchestrateur) traiterMessageReseau(m *Message) {
 	case TypeSNAPSHOT_PREPOST:
 		o.surPrepostSnapshot(m, srcSite)
 
+	case TypeSNAPSHOT_DONE:
+		o.surSnapshotDone(m, srcSite)
+
 	case TypeLOAD_SNAPSHOT:
 		o.surLoadSnapshotReseau(m, srcSite)
 	}
+}
+
+func (o *Orchestrateur) surSnapshotDone(m *Message, srcSite int) {
+	snapshotID, _ := strconv.Atoi(m.TrouverValeur("snapshot"))
+
+	if o.snapshot.ID != snapshotID {
+		affichage.AffichageW("ctrl", fmt.Sprintf(
+			"SNAPSHOT_DONE ignoré: id reçu=%d id local=%d",
+			snapshotID,
+			o.snapshot.ID,
+		))
+		return
+	}
+
+	o.snapshot.ResetApresTerminaison()
+
+	affichage.AffichageS("ctrl", fmt.Sprintf(
+		"snapshot %d terminé sur ordre du site %d, couleur remise à blanc",
+		snapshotID,
+		srcSite,
+	))
 }
 
 func (o *Orchestrateur) surSnapshotStart(m *Message, srcSite int) {
@@ -800,7 +824,8 @@ func (o *Orchestrateur) verifierFinSnapshot() {
 		return
 	}
 
-	nomFichier := fmt.Sprintf("snapshot_%d_site_%d.json", o.snapshot.ID, o.siteID)
+	snapshotID := o.snapshot.ID
+	nomFichier := fmt.Sprintf("snapshot_%d_site_%d.json", snapshotID, o.siteID)
 
 	if err := os.WriteFile(nomFichier, donnees, 0644); err != nil {
 		affichage.AffichageE("ctrl", fmt.Sprintf("erreur écriture snapshot: %v", err))
@@ -809,9 +834,21 @@ func (o *Orchestrateur) verifierFinSnapshot() {
 
 	affichage.AffichageS("ctrl", fmt.Sprintf("snapshot global terminé: %s", nomFichier))
 
-	o.snapshot = distribues.NewSnapshot()
-	affichage.AffichageI("ctrl", "envoi 'CTL:SNAPSHOTDONE' au réseau avec données Snapshot")
-	o.envoyerReseau("SNAPSHOTDONE" + nomFichier)
+	msgDone := FormaterMessage(
+		"type", TypeSNAPSHOT_DONE,
+		"snapshot", strconv.Itoa(snapshotID),
+		"src", strconv.Itoa(o.siteID),
+		"file", nomFichier,
+	)
+
+	o.envoyerReseau(msgDone)
+	o.snapshot.ResetApresTerminaison()
+
+	affichage.AffichageI("ctrl", fmt.Sprintf(
+		"diffusion [SNAPSHOT_DONE] snapshot=%d fichier=%s",
+		snapshotID,
+		nomFichier,
+	))
 }
 
 // surUPDATE traite la réception d'une mise à jour de l'état répliqué.

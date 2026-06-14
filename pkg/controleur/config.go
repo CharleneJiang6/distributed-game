@@ -11,6 +11,7 @@ const (
 	TypeUPDATE           = "UPDATE"           // Mise à jour de l'état répliqué
 	TypeSNAPSHOT_START   = "SNAPSHOT_START"   // Démarrage explicite du snapshot sur l'anneau
 	TypeSNAPSHOT_ETAT    = "SNAPSHOT_ETAT"    // État local envoyé pendant le snapshot
+	TypeSNAPSHOT_DONE    = "SNAPSHOT_DONE"    // Fin globale du snapshot, reset des couleurs
 	TypeSNAPSHOT_PREPOST = "SNAPSHOT_PREPOST" // Message prépost envoyé à l'initiateur
 	TypeLOAD_SNAPSHOT    = "LOAD_SNAPSHOT"    // Chargement global d'un snapshot JSON
 

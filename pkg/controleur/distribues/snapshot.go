@@ -113,6 +113,17 @@ func (s *Snapshot) EstRouge() bool {
 	return s.Couleur == CouleurRouge
 }
 
+// ResetApresTerminaison remet le snapshot en état inactif,
+// tout en conservant le dernier ID utilisé.
+func (s *Snapshot) ResetApresTerminaison() {
+	dernierID := s.ID
+
+	*s = Snapshot{
+		ID:      dernierID,
+		Couleur: CouleurBlanc,
+	}
+}
+
 // DemarrerInitiateur démarre un snapshot sur le site initiateur.
 func (s *Snapshot) DemarrerInitiateur(snapshotID int, siteID int, nbSites int, etatLocal EtatLocalSnapshot) {
 	s.ID = snapshotID
