@@ -104,7 +104,7 @@ func (etat *EtatJeu) NouveauJoueur(newIDStr string) {
 	} else {
 		team = 1
 	}
-	Joueur := modeles.NewJoueur(newID+1, team, 4, 1+team, constante.VIVANT, pseudo)
+	Joueur := modeles.NewJoueur(newID+1, team, 1+team, 1+team, constante.VIVANT, pseudo)
 	Joueurs[len(Joueurs)+1] = Joueur
 	etat.SetJoueurs(Joueurs)
 }
