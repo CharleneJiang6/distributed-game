@@ -857,6 +857,7 @@ func (o *Orchestrateur) verifierFinSnapshot() {
 		snapshotID,
 		nomFichier,
 	))
+	o.envoyerReseau("SNAPSHOTDONE" + nomFichier)
 }
 
 // surUPDATE traite la réception d'une mise à jour de l'état répliqué.
