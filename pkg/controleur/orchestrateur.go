@@ -2,6 +2,7 @@ package controleur
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -152,8 +153,51 @@ func (o *Orchestrateur) traiterMessageNet(msg string) {
 	}
 
 	if strings.HasPrefix(msg, "INSER_") {
-		affichage.AffichageI("ctrl", fmt.Sprintf("site %d a recu la: %s", o.siteID, msg))
-		o.envoyerApp(LoadSnapshotState + msg[6:]) // pour que l'APP mette à jour l'état de son réplicat de la ressource commune
+		fmt.Fprintf(os.Stderr, "site %d a recu: %s\n", o.siteID, msg)
+		filePath := strings.TrimPrefix(msg, "INSER_")
+		filePath = strings.TrimSpace(filePath)
+
+		donnees, err := os.ReadFile(filePath)
+		if err != nil {
+			affichage.AffichageE("ctrl", fmt.Sprintf("lecture fichier snapshot: %v", err))
+			return
+		}
+
+		// Parse le SnapshotGlobal pour extraire le bon etat_jeu = etat jeu du site courant
+		var snapshot distribues.SnapshotGlobal
+		if err := json.Unmarshal(donnees, &snapshot); err != nil {
+			affichage.AffichageE("ctrl", fmt.Sprintf("parse snapshot: %v", err))
+			return
+		}
+
+		var etatJeuBrut json.RawMessage
+		for _, etatLocal := range snapshot.EtatsLocaux {
+			if etatLocal.SiteID == o.siteID {
+				etatJeuBrut = etatLocal.EtatJeu
+				break
+			}
+		}
+		// On prend le premier etat si c'est un nouveau site
+		if etatJeuBrut == nil {
+			for _, etatLocal := range snapshot.EtatsLocaux {
+				etatJeuBrut = etatLocal.EtatJeu
+				break
+			}
+		}
+
+		if etatJeuBrut == nil {
+			affichage.AffichageE("ctrl", "aucun état trouvé dans le snapshot")
+			return
+		}
+
+		var buf bytes.Buffer
+		if err := json.Compact(&buf, etatJeuBrut); err != nil {
+			affichage.AffichageE("ctrl", fmt.Sprintf("compactage snapshot: %v", err))
+			return
+		}
+
+		o.envoyerApp(LoadSnapshotState + buf.String())
+		return
 	}
 
 	if strings.HasPrefix(msg, "SUPPRIMER_") {
@@ -766,9 +810,8 @@ func (o *Orchestrateur) verifierFinSnapshot() {
 	affichage.AffichageS("ctrl", fmt.Sprintf("snapshot global terminé: %s", nomFichier))
 
 	o.snapshot = distribues.NewSnapshot()
-	snapshotJSON, _ := json.Marshal(fmt.Sprintf("snapshot_%d_site_%d.json", o.snapshot.ID, o.siteID))
 	affichage.AffichageI("ctrl", "envoi 'CTL:SNAPSHOTDONE' au réseau avec données Snapshot")
-	o.envoyerReseau("SNAPSHOTDONE" + string(snapshotJSON))
+	o.envoyerReseau("SNAPSHOTDONE" + nomFichier)
 }
 
 // surUPDATE traite la réception d'une mise à jour de l'état répliqué.

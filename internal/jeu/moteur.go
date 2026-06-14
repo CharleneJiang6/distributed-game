@@ -341,6 +341,16 @@ func (m *MoteurJeu) traiterSortieController() {
 				Type: "Ajout",
 				J_id: m.joueurID,
 			}
+		case strings.HasPrefix(line, "AJOUT_"):
+			etatJeu := m.etat.(*etat.EtatJeu)
+			etatJeu.NouveauJoueur(line[6:])
+			m.pousserEtat()
+
+		case strings.HasPrefix(line, "SUPPR_"):
+			etatJeu := m.etat.(*etat.EtatJeu)
+			etatJeu.SupprimerJoueur(line[6:])
+			m.pousserEtat()
+
 		case line == controleur.SnapshotStateRequest:
 			// Le contrôleur demande l'état courant pour le snapshot local.
 			m.envoyerEtatSnapshotControleur()
@@ -365,6 +375,7 @@ func (m *MoteurJeu) traiterSortieController() {
 }
 
 func (m *MoteurJeu) appliquerSnapshotJSON(donnees []byte) {
+	fmt.Fprintf(os.Stderr, string(donnees))
 	var config types.ConfigResponse
 	if err := json.Unmarshal(donnees, &config); err != nil {
 		affichage.AffichageE("moteur", fmt.Sprintf("snapshot JSON invalide: %v", err))

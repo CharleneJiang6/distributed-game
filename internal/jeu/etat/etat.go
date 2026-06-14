@@ -3,6 +3,8 @@ package etat
 import (
 	constante "sr05_projet/internal/constantes"
 	"sr05_projet/internal/jeu/modeles"
+
+	"strconv"
 )
 
 type EtatJeu struct {
@@ -51,7 +53,6 @@ func (e *EtatJeu) ToString() string {
 	return res
 }
 
-
 func (etat *EtatJeu) SontAllies(joueurID1, joueurID2 int) bool {
 	j1 := etat.GetJoueurById(joueurID1)
 	j2 := etat.GetJoueurById(joueurID2)
@@ -83,4 +84,34 @@ func (etat *EtatJeu) TrouverCampDeRespawn(joueurID int) int {
 
 	// Si l'équipe n'a plus aucun camp, le joueur est éliminé du jeu (respawn impossible)
 	return -1
+}
+
+func (etat *EtatJeu) NouveauJoueur(newIDStr string) {
+	newID, _ := strconv.Atoi(newIDStr)
+	Joueurs := etat.GetJoueurs()
+	teamIDcount := 0
+	for _, joueur := range Joueurs {
+		if joueur.GetEquipeId() == 1 {
+			teamIDcount++
+		} else {
+			teamIDcount--
+		}
+	}
+	pseudo := "Joueur " + strconv.Itoa(newID+1)
+	team := 0
+	if teamIDcount >= 0 {
+		team = 2
+	} else {
+		team = 1
+	}
+	Joueur := modeles.NewJoueur(newID+1, team, 4, 1+team, constante.VIVANT, pseudo)
+	Joueurs[len(Joueurs)+1] = Joueur
+	etat.SetJoueurs(Joueurs)
+}
+
+func (etat *EtatJeu) SupprimerJoueur(joueurIDStr string) {
+	joueurID, _ := strconv.Atoi(joueurIDStr)
+	Joueurs := etat.GetJoueurs()
+	delete(Joueurs, joueurID+1)
+	etat.SetJoueurs(Joueurs)
 }

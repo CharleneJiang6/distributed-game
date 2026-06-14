@@ -70,6 +70,7 @@ func main() {
 	demajout := false
 	ajout := false
 	suppr := false
+	data := ""
 
 	// Boucle principale
 	for msg := range in {
@@ -114,11 +115,11 @@ func main() {
 					} else {
 						// Nouveau candidat
 						listeCandidats = append(listeCandidats, candidatID)
-						fmt.Fprintf(os.Stdout, "NET:DEMCHANGE_%s\n", candidatID)
+						fmt.Fprintf(os.Stdout, "NET:DEMCHANGE_%s", candidatID)
 					}
 				case Perdu, Elu:
 					// Laisser passer
-					fmt.Fprintf(os.Stdout, "NET:DEMCHANGE_%s\n", candidatID)
+					fmt.Fprintf(os.Stdout, "NET:DEMCHANGE_%s", candidatID)
 				}
 
 			case strings.HasPrefix(msg, "NET:AJOUT_"):
@@ -126,22 +127,30 @@ func main() {
 				if !strings.HasSuffix(msg, idStr) {
 					fmt.Fprintln(os.Stdout, msg)
 					msg = msg[:strings.LastIndex(msg, "_")]
-					fmt.Fprintln(os.Stdout, "NET_"+msg[4:])
+					fmt.Fprintln(os.Stdout, "NET_"+msg[4:]+"\n")
 				}
 				etatElection = NonDefini
 				listeCandidats = []string{}
+
+			case strings.HasPrefix(msg, "NET:INSER"):
+				if !strings.HasSuffix(msg, idStr) {
+					fmt.Fprintln(os.Stdout, msg)
+				}
+				msg = msg[:strings.LastIndex(msg, "_")]
+				fmt.Fprintf(os.Stderr, "NET_"+msg[4:]+"\n")
+				fmt.Fprintf(os.Stdout, "NET_"+msg[4:]+"\n")
 
 			case strings.HasPrefix(msg, "NET:SUPPRIMER_"):
 				if !strings.HasSuffix(msg, idStr) {
 					fmt.Fprintln(os.Stdout, msg)
 					msg = msg[:strings.LastIndex(msg, "_")]
-					fmt.Fprintln(os.Stdout, "NET_"+msg[4:])
+					fmt.Fprintln(os.Stdout, "NET_"+msg[4:]+"\n")
 				}
 				etatElection = NonDefini
 				listeCandidats = []string{}
 
 			default:
-				fmt.Fprintln(os.Stdout, msg[4:])
+				fmt.Fprintln(os.Stdout, msg[4:]+"\n")
 			}
 			continue
 		}
@@ -175,11 +184,12 @@ func main() {
 
 			case strings.HasPrefix(msg, "CTL:SNAPSHOTDONE"):
 				if ajout {
-					fmt.Fprintf(appVersShell, "AJOUT %s %s %v\n", idStr, idStr, msg[len("CTL:SNAPSHOTDONE"):])
+					data = msg[len("CTL:SNAPSHOTDONE"):]
+					fmt.Fprintf(appVersShell, "AJOUT %s %s\n", idStr, idStr)
 				}
 
 			default:
-				fmt.Fprintln(os.Stdout, "NET:"+msg[4:])
+				fmt.Fprintln(os.Stdout, "NET:"+msg[4:]+"\n")
 			}
 			continue
 		}
@@ -193,6 +203,7 @@ func main() {
 				fmt.Fprintf(os.Stderr, "!!!!!!!!!!!AJOUT %s %s\n", newID, idStr)
 				fmt.Fprintf(os.Stdout, "NET:AJOUT_%s_%s\n", newID, idStr)
 				fmt.Fprintf(os.Stdout, "NET_AJOUT_%s\n", newID)
+				fmt.Fprintf(os.Stdout, "NET:INSER_%v_%s\n", data, newID)
 				fmt.Fprintf(os.Stdout, "finSC\n")
 				ajout = false
 
@@ -203,9 +214,6 @@ func main() {
 				fmt.Fprintf(os.Stdout, "NET_SUPPRIMER_%s\n", delID)
 				fmt.Fprintf(os.Stdout, "finSC\n")
 				suppr = false
-
-			case strings.HasPrefix(msg, "SHELL:INSER"):
-				fmt.Fprintf(os.Stdout, "NET_"+msg[6:])
 
 			case strings.HasSuffix(msg, "_ERROR"):
 				if ajout || suppr {
