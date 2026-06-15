@@ -46,34 +46,59 @@ Le système de jeu distingue deux types d'actions offensives : le transfert de b
 
 ```
 SR05_PROJET/
-├── cmd/ #Démarrage des éléments
-│   ├── application/      # Point d'entrée initial 
-│   ├── client/           # Interface client web (fichiers statiques JS/CSS et index.html)
-│   └── controleur/       # Orchestrateur de section critique et Lamport
-│
-├── internal/ #Définition de l'applicatif et web
-│   ├── constantes/       # Configuration initiale des camps et joueurs (carte.go, constante.go)
+├── cmd/
+│   ├── application/
+│   │   └── main.go
+│   ├── client/
+│   │   └── static/
+│   │       ├── script.js
+│   │       ├── style.css
+│   │       └── index.html
+│   └── controleur/
+│       └── main.go
+├── etude/
+│   ├── default_network.sh
+│   ├── net
+│   ├── net.go
+│   ├── network.sh
+│   └── test.sh
+├── internal/
+│   ├── constantes/
+│   │   ├── carte.go
+│   │   └── constante.go
 │   ├── jeu/
-│   │   ├── action/       # Logique des actions (action.go, traiter.go)
-│   │   ├── etat/         # État global du jeu (etat.go)
-│   │   ├── modeles/      # Entités : Camp, Joueur, Maj (camp.go, joueur.go, maj.go)
-│   │   └── moteur.go     # Moteur central du jeu
-│   ├── types/            # Définition des types partagés (types.go)
-│   └── web/              # Serveur web avec WebSocket (déplacé de cmd/ vers internal/)
-│
+│   │   ├── action/
+│   │   │   ├── action.go
+│   │   │   └── traiter.go
+│   │   ├── etat/
+│   │   │   └── etat.go
+│   │   ├── modeles/
+│   │   │   ├── camp.go
+│   │   │   ├── joueur.go
+│   │   │   └── maj.go
+│   │   └── moteur.go
+│   ├── types/
+│   │   └── types.go
+│   └── web/
+│       └── server.go
 ├── pkg/
-│   ├── affichage/        # Utilitaires pour l'affichage cmd (terminal.go)
-│   └── controleur/       # Définition du controleur
-│       ├── distribues/   # Algorithmes distribués (file.go, snapshot.go, vecteur.go)
-│       ├── config.go     # Constantes de standardisation
-│       ├── message.go    # Définition des messages
-│       └── orchestrateur.go # Logique du contrôleur et de la communication réseau
-│
+│   ├── affichage/
+│   │   └── terminal.go
+│   └── controleur/
+│       ├── distribues/
+│       │   ├── file.go
+│       │   ├── snapshot.go
+│       │   └── vecteur.go
+│       ├── config.go
+│       ├── message.go
+│       └── orchestrateur.go
 ├── .gitignore
-├── go.mod                # Gestion des dépendances Go
+├── application
+├── controleur
+├── go.mod
 ├── go.sum
-├── launch.sh             # Script de lancement
-└── README.md
+├── README.md
+└── start.sh
 ```
 
 ## Installation
@@ -92,12 +117,12 @@ go get github.com/gorilla/websocket
 ### Build et Lancement
 
 ```bash
-./launch.sh
+./start.sh
 ```
 
 ### Interface Web
 
-Accédez à `http://localhost:PORT` pour voir le dashboard du joueur (ports : 8081-8084).
+Accédez à `http://localhost:PORT` pour voir le dashboard du joueur (ports : 8081-8084 (+X nouveau joueur)).
 
 Organisation du client Web sous forme de page HTML CSS JS. 
 Le javascript permet de récupérer les actions effectuées par l'utilisateur pour les encoder en action gérables par l'application. Il permet aussi de gérer l'affichage dynamique, ainsi que les messages de morts, de victoire et de défaite.
@@ -118,61 +143,9 @@ Envoie d'actions à l'application au format JSON via la websocket.
 Le fonctionnement du jeu repose sur une architecture réseau : serveur <-> application(moteur) <-> contrôleur. Ce schéma est répété 4 fois (1 fois par joueur) relié par les contrôleur formant un anneau.
 
 Ci-dessous une représentation du réseau:
-```mermaid
----
-config:
-  layout: fixed
----
-flowchart TB
- subgraph subGraph0["Site 1"]
-        A1("App 1 : Moteur")
-        S1["Serveur Web 1"]
-        C1{"Contrôleur 1"}
-  end
- subgraph subGraph1["Site 2"]
-        A2("App 2 : Moteur")
-        S2["Serveur Web 2"]
-        C2{"Contrôleur 2"}
-  end
- subgraph subGraph2["Site 4"]
-        A4("App 4 : Moteur")
-        S4["Serveur Web 4"]
-        C4{"Contrôleur 4"}
-  end
- subgraph subGraph3["Site 3"]
-        A3("App 3 : Moteur")
-        S3["Serveur Web 3"]
-        C3{"Contrôleur 3"}
-  end
-    S1 <----> A1
-    A1 <----> C1
-    S2 <----> A2
-    A2 <----> C2
-    S4 <----> A4
-    A4 <----> C4
-    S3 <----> A3
-    A3 <----> C3
-    C1 == Stdin/out =====> C2
-    C2 == Stdin/out =====> C3
-    C3 == Stdin/out =====> C4
-    C4 == Stdin/out =====> C1
 
-     A1:::app
-     S1:::serveur
-     C1:::controleur
-     A2:::app
-     S2:::serveur
-     C2:::controleur
-     A4:::app
-     S4:::serveur
-     C4:::controleur
-     A3:::app
-     S3:::serveur
-     C3:::controleur
-    classDef serveur fill:#3b82f6,stroke:#1d4ed8,color:white,rx:5,ry:5
-    classDef app fill:#10b981,stroke:#047857,color:white,rx:20,ry:20
-    classDef controleur fill:#ef4444,stroke:#b91c1c,color:white,shape:hexagon
-```
+![schema du réseau](schema_reseau.png "Schema du Réseau")
+
 ## Synchronisation
 
 ### L'Horloge Logique de Lamport :
@@ -194,8 +167,9 @@ Elle est représentée par un tuple : (Date, SiteID). Le SiteID sert en cas d'é
 1. Traduction des actions du client envoyé par la websocket en messages transmis via des channels au moteur de jeu.
 2.  Serialisation en format JSON et transmission au controleur via les entrées-sorties standards (Stdin & Stdout).
 3. Reception par le contrôleur et traitement
-4. Transmission de messages aux autres contrôleurs et à l'application via les entrées-sorties standards
-5.  Traitement par l'application et actualisation du front-end (Websocket)
+4. Transmission de messages aux Net et à l'application via les entrées-sorties standards
+5. Transmission des messages du Net vers les autres Net
+6.  Traitement par l'application et actualisation du front-end (Websocket)
 
 ## Flux des Actions
 
@@ -273,6 +247,56 @@ Chaîne de caractères structurée avec des paires clé/valeur séparées par de
 -   ``` SNAPSHOT_START, SNAPSHOT_ETAT, SNAPSHOT_PREPOST ``` : Messages pour initier une sauvegarde globale via un algorithme de calculs d'instantané, envoyer l'état d'un site, ou rattraper les messages prepost pendant la capture. La vérification de l'etat des snapshots repose sur l'utilisation d'Horloge Vectorielles.
 
 - ``` LOAD_SNAPSHOT```  : Ordonne à tous les contrôleurs de distribuer un état sauvegardé.
+- ``` SNAPSHOT_DONE``` : Prévient les autres controleurs que la snapshot est terminé et réinitialise leur "etat pour snapshot" 
+
+#### Messages Contrôleur-Net :
+Chaînes de caractères interceptées par `Net` depuis l'entrée standard ou relayées vers l'anneau.
+
+**types de messages Contrôleur -> Net :**
+
+-   `CTL:CHECK` : Réinitialise le compteur de timeout de surveillance prouvant que le contrôleur local est toujours en vie.
+-   `CTL:DEMAJOUT` / `CTL:DEMSUPPR` : Déclenche le processus d'élection en se déclarant candidat et diffuse la demande d'ajout ou de suppression sur l'anneau.
+-   `CTL:AJOUT` / `CTL:SUPPR` : Si `AJOUT` mise en place d'un flag d'ajout .Si `SUPPR`, envoie directement l'ordre de suppression au Shell. 
+-   `CTL:SNAPSHOTDONE{fichier}` : Déclenche l'ajout effectif via le Shell (envoie `AJOUT`) une fois la capture de l'état global terminée.
+-   `CTL:{Message}` : Convertit tout autre message applicatif distribué classique en `NET:{Message}` et l'injecte dans l'anneau réseau (ex: `REQ`, `ACK`, `UPDATE`).
+
+**types de messages Net -> Contrôleur :**
+
+-   `NET_CHECK` : Accusé de réception de vie renvoyé par le réseau, déclenche un `CHECK` en retour.
+-   `NET_DEMAJOUTOK` / `NET_DEMSUPPROK` : Confirme que l'élection a été gagnée par ce site. Le contrôleur autorise l'application à poursuivre la procédure.
+-   `NET_AJOUT_{id}` : Informe le contrôleur qu'un nouveau site a rejoint physiquement l'anneau.
+-   `NET_SUPPRIMER_{id}` : Informe le contrôleur qu'un site a quitté l'anneau, pour mise à jour de la topologie locale.
+-   `NET_INSER_{data}` : Transmet le fichier de snapshot global au contrôleur afin d'initialiser l'état du nouveau site entrant.
+-   `{Message}` (sans préfixe) : Message distribué classique de l'algorithme d'exclusion mutuelle (transmis tel quel à l'orchestrateur).
+
+
+#### Messages Net-Net :
+Messages transitant de voisin en voisin (topologie en anneau TCP). Tout message préfixé par `NET:` est lu, traité si nécessaire, puis relayé au voisin suivant s'il n'a pas fini son tour.
+
+**types de messages :**
+
+-   `NET:CHECK` : Message de "heartbeat" relancé périodiquement pour maintenir la connexion active et réinitialiser les compteurs de panne du voisin.
+-   `NET:DEMCHANGE_{id}` : Message de l'algorithme d'élection (le plus petit ID gagne) pour obtenir l'exclusivité d'ajouter ou de supprimer un nœud.
+-   `NET:AJOUT_{newID}_{srcID}` : Notification réseau de l'ajout d'un nouveau site. Parcourt l'anneau jusqu'à revenir à l'émetteur (`srcID`).
+-   `NET:SUPPRIMER_{delID}_{srcID}` : Notification réseau de la suppression d'un site.
+-   `NET:INSER_{data}_{srcID}` : Propagation de l'état de jeu de base (données du snapshot) nécessaire à la synchronisation du nouveau joueur.
+-   `NET:type=...` : Messages distribués de l'algorithme d'exclusion mutuelle (`REQ`, `ACK`, `REL`, `UPDATE`, etc.). Relégués sans altération.
+
+
+#### Messages Net-Shell :
+`Net` écrit des commandes dans un tube nommé Unix (`/tmp/pipe_controle_reseau`) et écoute les réponses sur l'entrée standard pour manipuler la topologie.
+
+**types de messages Net -> Shell :**
+
+-   `AJOUT {id} {id}` : L'élection est gagnée et le snapshot est prêt, commande au script shell de creer les tubes nommés et de lancer le nouveau site en le connectant.
+-   `SUPPRIMER {id} {id}` : Commande la fermeture volontaire d'un site.
+-   `SUPPRIMER {id} -1` : Détection de panne réseau. Le timeout du voisin (`missedChecksNET`) a été atteint, le shell doit purger le processus.
+
+**types de messages Shell -> Net :**
+
+-   `SHELL:AJOUT_{id}_OK` : L'ajout physique a réussi. `Net` notifie l'anneau et le contrôleur, puis libère la Section Critique.
+-   `SHELL:SUPPRIMER_{id}_OK` : La suppression a réussi. `Net` notifie l'anneau et libère la Section Critique.
+-   `SHELL:{action}_ERREUR` : Échec de l'opération système (port occupé, erreur d'exécution). `Net` annule les processus d'ajout/suppression en cours et force une `finSC` pour éviter tout interblocage.
 
 
 ## Sauvegarde répartie par instantané
@@ -367,6 +391,42 @@ Le chargement suit le déroulement suivant :
 5. Chaque contrôleur transmet l'état restauré à son moteur de jeu local.
 6. Chaque moteur remplace son état courant par l'état chargé et pousse la nouvelle configuration aux clients web.
 
+### Algorithmes de Gestion Réseau (Module Net)
+
+La gestion de l'architecture distribuée repose sur le module `Net`, qui maintient la topologie dynamique grâce à deux mécanismes : la diffusion en anneau et un algorithme d'élection.
+
+#### Diffusion dans l'Anneau
+Étant donné la structure en anneau de la topologie réseau, le routage des messages suit un principe de diffusion stricte. Dans la pratique, un nœud (processus `Net`) relaie systématiquement les messages qu'il reçoit à son unique successeur (sa sortie étant reliée à l'entrée de ce dernier). Un message effectue ainsi un tour complet de l'anneau en passant par chaque site, jusqu'à revenir à son site initiateur qui se charge alors de le détruire pour éviter les boucles infinies.
+
+#### Élection (Ajout et Suppression de Nœuds)
+Pour garantir la cohérence lors d'une modification de la topologie (ajout ou suppression d'un joueur en cours de partie), le réseau s'assure qu'un seul site à la fois obtient le droit de modifier l'anneau. Le module `Net` participe donc à un algorithme d'élection par diffusion.
+
+Le déroulement se fait en plusieurs étapes :
+1. **Déclenchement :** Lorsqu'un événement d'ajout ou de suppression est requis par l'Orchestrateur (via `CTL:DEMAJOUT` ou `CTL:DEMSUPPR`), le nœud modifie son état interne pour devenir `Candidat`.
+2. **Diffusion :** Le nœud diffuse un message `NET:DEMCHANGE_{id}` dans l'anneau.
+3. **Propagation :** Chaque nœud recevant ce message ajoute le candidat à sa mémoire locale (`listeCandidats`) avant de relayer le message à son successeur.
+4. **Résolution :** Quand le message original revient à son émetteur (tour complet), la phase de candidature est close. Le nœud candidat comparant la liste détermine le vainqueur : le nœud possédant l'**ID minimal** devient `Elu`, tandis que tous les autres deviennent `Perdu`.
+
+Le cycle de vie d'une élection au sein d'un nœud traverse donc les états suivants : `NonDefini` ➔ `Candidat` ➔ `Elu` ou `Perdu` ➔ `NonDefini`.
+
+### Reconfiguration Dynamique de l'Anneau (Script Shell)
+
+Le script de lancement agit comme un routeur/administrateur réseau. Il écoute en continu les directives émises par les modules `Net` via le tube nommé de contrôle (`/tmp/pipe_controle_reseau`) pour manipuler physiquement les processus et recâbler l'anneau en temps réel à l'aide de tubes nommés (pipes POSIX).
+
+#### 1. Procédure d'Ajout (`AJOUT`)
+Lorsqu'un nœud (la Source) a obtenu l'autorisation d'ajouter un nouveau joueur, le Shell exécute les actions suivantes :
+* Génération des nouveaux tubes nommés (entrées/sorties pour `application`, `controleur` et `net`) pour le futur site.
+* Le Shell identifie le processus de communication (`cat`/`tee`) qui connecte la Source à son Fils actuel et le suspend.
+* Démarrage des trois nouveaux processus locaux (`application`, `controleur`, `net`).
+* Le nouveau site est intercalé dans l'anneau. Le flux de données est redirigé pour former le chemin : `Source ➔ Nouveau Site ➔ Ancien Fils`.
+* Envoi du signal `SHELL:AJOUT_{id}_OK` au nœud source.
+
+#### 2. Procédure de Suppression (`SUPPRIMER`)
+Lorsqu'un nœud doit être retiré (départ volontaire ou panne réseau détectée via timeout), le Shell détruit le site :
+* Localisation du site Cible à supprimer, ainsi que de son Parent et de son Fils direct. En cas de panne (identifiant `-1`), la cible devient automatiquement le parent du nœud ayant signalé la perte de connexion.
+* Arrêt forcé (`kill -HUP`) des processus `net`, `controleur` et `application` de la cible, ainsi que de tous ses sous-processus de routage orphelins.
+* L'anneau est refermé en connectant directement la sortie du Parent à l'entrée du Fils (`Parent ➔ Fils`).
+* Suppression des tubes de la cible (`\rm -f`) et envoi du signal `SHELL:SUPPRIMER_{id}_OK`.
 
 ## Debugging
 
@@ -377,7 +437,7 @@ Les logs colorisés sont affichés avec le préfixe `[MODULE]` :
 - `✗ ` : Erreur
 
 ## Auteurs
-* Charlène Jiang
 * Cariou Baptiste
-* Perdereau Tom 
+* Perdereau Tom
+* Charlène Jiang 
 * D'Alessio Leonardoken
