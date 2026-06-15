@@ -221,7 +221,7 @@ func main() {
 				fmt.Fprintf(os.Stdout, "finSC\n")
 				suppr = false
 
-			case strings.HasSuffix(msg, "_ERROR"):
+			case strings.HasSuffix(msg, "_ERREUR"):
 				if ajout || suppr {
 					fmt.Fprintln(os.Stdout, "finSC")
 					ajout = false
