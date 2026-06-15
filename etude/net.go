@@ -54,16 +54,21 @@ func main() {
 	}()
 
 	// Détection de panne du voisin
-	var missedChecks int64
+	var missedChecksCTL int64
+	var missedChecksNET int64
 	const timeout = 3
 
 	go func() {
 		for {
 			time.Sleep(1 * time.Second)
+			fmt.Fprintln(os.Stdout, "NET_CHECK")
 			fmt.Fprintln(os.Stdout, "NET:CHECK")
-			if atomic.AddInt64(&missedChecks, 1) >= timeout {
+			if atomic.AddInt64(&missedChecksCTL, 1) >= timeout {
+				fmt.Fprintf(appVersShell, "SUPPRIMER %s %s\n", idStr, idStr)
+			}
+			if atomic.AddInt64(&missedChecksNET, 1) >= timeout {
 				fmt.Fprintf(appVersShell, "SUPPRIMER %s -1 \n", idStr)
-				atomic.StoreInt64(&missedChecks, 0)
+				atomic.StoreInt64(&missedChecksNET, 0)
 			}
 		}
 	}()
@@ -79,7 +84,7 @@ func main() {
 		if strings.HasPrefix(msg, "NET:") {
 			switch {
 			case msg == "NET:CHECK":
-				atomic.StoreInt64(&missedChecks, 0)
+				atomic.StoreInt64(&missedChecksNET, 0)
 
 			case strings.HasPrefix(msg, "NET:DEMCHANGE_"):
 				candidatID := msg[len("NET:DEMCHANGE_"):]
@@ -124,7 +129,6 @@ func main() {
 				}
 
 			case strings.HasPrefix(msg, "NET:AJOUT_"):
-				fmt.Fprintf(os.Stderr, "§§§§§§§§§§§§§§§§§§§§§ NET:AJOUT_%s %v\n", idStr, msg)
 				if !strings.HasSuffix(msg, idStr) {
 					fmt.Fprintln(os.Stdout, msg)
 					msg = msg[:strings.LastIndex(msg, "_")]
@@ -138,7 +142,6 @@ func main() {
 					fmt.Fprintln(os.Stdout, msg)
 				}
 				msg = msg[:strings.LastIndex(msg, "_")]
-				fmt.Fprintf(os.Stderr, "NET_"+msg[4:]+"\n")
 				fmt.Fprintf(os.Stdout, "NET_"+msg[4:]+"\n")
 
 			case strings.HasPrefix(msg, "NET:SUPPRIMER_"):
@@ -159,6 +162,9 @@ func main() {
 		// Messages venant du CTL (préfixe CTL:)
 		if strings.HasPrefix(msg, "CTL:") {
 			switch {
+			case msg == "CTL:CHECK":
+				atomic.StoreInt64(&missedChecksCTL, 0)
+
 			case msg == "CTL:DEMAJOUT":
 				demajout = true
 
@@ -201,7 +207,6 @@ func main() {
 			case strings.HasPrefix(msg, "SHELL:AJOUT_") && strings.HasSuffix(msg, "_OK"):
 				trimmed := strings.TrimPrefix(msg, "SHELL:AJOUT_")
 				newID := strings.TrimSuffix(trimmed, "_OK")
-				fmt.Fprintf(os.Stderr, "!!!!!!!!!!!AJOUT %s %s\n", newID, idStr)
 				fmt.Fprintf(os.Stdout, "NET:AJOUT_%s_%s\n", newID, idStr)
 				fmt.Fprintf(os.Stdout, "NET_AJOUT_%s\n", newID)
 				fmt.Fprintf(os.Stdout, "NET:INSER_%v_%s\n", data, newID)

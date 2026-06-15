@@ -125,6 +125,11 @@ func (o *Orchestrateur) traiterMessageNet(msg string) {
 	msgBrut := strings.TrimSpace(msg)
 	msg = strings.Replace(msgBrut, "NET_", "", -1)
 
+	if msg == "CHECK" {
+		o.envoyerReseau("CHECK")
+		return
+	}
+
 	if msg == "DEMAJOUTOK" {
 		affichage.AffichageI("ctrl", fmt.Sprintf("site %d a recu: DEMAJOUTOK", o.siteID))
 		affichage.AffichageI("ctrl", "envoi 'AccepteAjout' vers l'APP")

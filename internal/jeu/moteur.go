@@ -219,47 +219,47 @@ func (m *MoteurJeu) executerActionLocale(req types.ActionRequest) {
 // Génération automatique
 
 func (m *MoteurJeu) genererSoldatsAuto() {
-	//ticker := time.NewTicker(5 * time.Second) //intervalle de génération de soldats
-	//defer ticker.Stop()
-	//
-	//for range ticker.C {
-	//	etatJeu := m.etat.(*etat.EtatJeu)
-	//
-	//	joueur := etatJeu.GetJoueurById(m.joueurID)
-	//	if joueur == nil {
-	//		continue
-	//	}
-	//
-	//	// Compter les camps possédés par l'équipe
-	//	equipeID := joueur.GetEquipeId()
-	//	campsPossedes := 0
-	//	for _, camp := range etatJeu.GetCamps() {
-	//		proprioID := camp.GetProprietaireId()
-	//		if proprioID != -1 {
-	//			proprio := etatJeu.GetJoueurById(proprioID)
-	//			if proprio != nil && proprio.GetEquipeId() == equipeID {
-	//				campsPossedes++
-	//			}
-	//		}
-	//	}
-	//
-	//	if campsPossedes > 0 {
-	//		campApparition := joueur.GetBaseApparitionId()
-	//		req := types.ActionRequest{
-	//			Type: "GenererSoldats",
-	//			J_id: m.joueurID,
-	//			Camp: campApparition,
-	//			Qty:  float64(campsPossedes),
-	//		}
-	//		// Le send non bloquant évite de ralentir la boucle si le moteur est occupé.
-	//		select {
-	//		case m.actionChan <- req:
-	//			affichage.AffichageI("moteur", fmt.Sprintf("Génération auto: +%d soldats", campsPossedes))
-	//		default:
-	//			affichage.AffichageW("moteur", "Canal actionChan plein")
-	//		}
-	//	}
-	//}
+	ticker := time.NewTicker(5 * time.Second) //intervalle de génération de soldats
+	defer ticker.Stop()
+
+	for range ticker.C {
+		etatJeu := m.etat.(*etat.EtatJeu)
+
+		joueur := etatJeu.GetJoueurById(m.joueurID)
+		if joueur == nil {
+			continue
+		}
+
+		// Compter les camps possédés par l'équipe
+		equipeID := joueur.GetEquipeId()
+		campsPossedes := 0
+		for _, camp := range etatJeu.GetCamps() {
+			proprioID := camp.GetProprietaireId()
+			if proprioID != -1 {
+				proprio := etatJeu.GetJoueurById(proprioID)
+				if proprio != nil && proprio.GetEquipeId() == equipeID {
+					campsPossedes++
+				}
+			}
+		}
+
+		if campsPossedes > 0 {
+			campApparition := joueur.GetBaseApparitionId()
+			req := types.ActionRequest{
+				Type: "GenererSoldats",
+				J_id: m.joueurID,
+				Camp: campApparition,
+				Qty:  float64(campsPossedes),
+			}
+			// Le send non bloquant évite de ralentir la boucle si le moteur est occupé.
+			select {
+			case m.actionChan <- req:
+				affichage.AffichageI("moteur", fmt.Sprintf("Génération auto: +%d soldats", campsPossedes))
+			default:
+				affichage.AffichageW("moteur", "Canal actionChan plein")
+			}
+		}
+	}
 }
 
 // Respawn automatique
