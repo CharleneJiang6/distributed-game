@@ -42,6 +42,11 @@ Le système de jeu distingue deux types d'actions offensives : le transfert de b
 - **Interface Web** : Dashboard WebSocket pour chaque joueur
 - **Communication via Stdin/Stdout** : Propagation des mises à jour entre contrôleurs; et contrôleur et application
 - **Snapshot** : Algorithme de calcul d'instantanné pour la prise de Snapshot. La vérification est gérée par l'implémentation d'horloges vectorielles
+- **Diffusion** : Algorithme de Diffusion pour propager un message entre les différents sites
+- **Élection** : Algorithme d'élection pour prévenir d'un conflit entre différentes demande réseau
+- **Ajout/Suppression de joueur** : Possibilité d'ajouter et de supprimer des joueurs (sites) en temps réel
+- **Gestion de panne** : En cas de Panne d'un site, la topologie s'adapte pour le supprimer
+
 ## Architecture
 
 ```
@@ -140,7 +145,7 @@ Envoie d'actions à l'application au format JSON via la websocket.
 
 ## Réseau
 
-Le fonctionnement du jeu repose sur une architecture réseau : serveur <-> application(moteur) <-> contrôleur. Ce schéma est répété 4 fois (1 fois par joueur) relié par les contrôleur formant un anneau.
+Le fonctionnement du jeu repose sur une architecture réseau : web <-> application(moteur) <-> contrôleur <-> net. Ce schéma est répété 4 fois (1 fois par joueur) relié par les net formant un anneau avec un lien bidirectionnel direct entre chaque net et un script bash central.
 
 Ci-dessous une représentation du réseau:
 
